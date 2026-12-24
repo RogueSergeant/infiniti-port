@@ -127,12 +127,14 @@ names() { sed 's/.*\///; s/\.ko$//; s/-/_/g' "$@" | LC_ALL=C sort -u; }
 adb shell cat /proc/modules | cut -d' ' -f1 | names > WORK_DIR/loaded.txt
 names kernel/baseline/{system_dlkm,vendor_boot,vendor_dlkm}.modules.load > WORK_DIR/stock.txt
 names WORK_DIR/kernel-C/modules.load.{system_dlkm,vendor_boot,vendor_dlkm} > WORK_DIR/ours.txt
+cat device/exclude_drivers.txt WORK_DIR/grapheneos/device/oneplus/sm8850-common/modules.blocklist |
+  sed 's/#.*//; s/^blocklist //; s/ .*//; /^$/d' | names > WORK_DIR/not-wanted.txt
 wc -l WORK_DIR/loaded.txt
-LC_ALL=C comm -12 WORK_DIR/stock.txt WORK_DIR/ours.txt | LC_ALL=C comm -23 - WORK_DIR/loaded.txt
+LC_ALL=C comm -12 WORK_DIR/stock.txt WORK_DIR/ours.txt | LC_ALL=C comm -23 - WORK_DIR/not-wanted.txt | LC_ALL=C comm -23 - WORK_DIR/loaded.txt
 ```
 
 - `loaded.txt` should have hundreds of lines. If it is empty, the phone did not allow the reading, and the rest means nothing. GrapheneOS's rules do allow it without root, but we have not tried it on a phone.
-- The last command prints drivers that OxygenOS and our system should both load, but that are not loaded. **Each one needs an explanation,** above all for charging, heat, storage, display, touch, audio, modem or cameras.
+- The last command prints drivers that OxygenOS and our system should both load, but that are not loaded. It leaves out drivers that we do not ship on purpose, or that are blocked from loading, such as the test driver `ipclite_test`. **Each one needs an explanation,** above all for charging, heat, storage, display, touch, audio, modem or cameras.
 - A name there is not always a fault. The lists say what the phone tries to load, and a driver may stop by itself if its hardware is absent.
 
 **2. Heat under a long load.** 📱 OnePlus's own limit on time at top speed (`cpufreq_bouncing`) is missing from our system. Play a demanding game or record video for about 20 minutes, first not charging and then charging. Stay with the phone. **Stop if it gets uncomfortably hot, shuts down or stops charging,** and do not use it until we know why. The 20 minutes is a suggestion, not a measured limit.
