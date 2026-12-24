@@ -29,7 +29,7 @@ MODEL = "CPH2747"
 # marks an update that is still being written, which the note leaves out. Names and numbers are from Android 17's source.
 MISC_NOTE, MISC_MAGIC = 32768, 0x56740AB0
 MISC_STATES = {0: "none", 2: "snapshotted", 3: "merging", 4: "cancelled"}
-UPDATER_STATES = {0: "none", 1: "initiated", 2: "unverified", 3: "merging", 4: "merge-needs-reboot", 5: "merge-completed",
+UPDATER_STATES = {1: "initiated", 2: "unverified", 3: "merging", 4: "merge-needs-reboot", 5: "merge-completed",
                   6: "merge-failed", 7: "cancelled"}
 
 
@@ -94,11 +94,12 @@ def misc_state(data):
 
 
 def updater_state(data):
-    if data == b"none":
+    # Only what the updater itself writes counts as finished. Some of its old words also parse as a message without a state.
+    if data in (b"", b"none", b"\x08\x00"):
         return "none"
     try:
-        return UPDATER_STATES.get(check_ota.fields(data).get(1, [0])[-1], "unknown")
-    except (ValueError, IndexError, TypeError):
+        return UPDATER_STATES.get(check_ota.fields(data)[1][-1], "unknown")
+    except (ValueError, KeyError, IndexError, TypeError):
         return "unknown"
 
 

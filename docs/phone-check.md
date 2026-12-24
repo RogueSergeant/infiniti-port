@@ -6,12 +6,12 @@ One script reads everything we still need from the phone, so you should only be 
 
 1. **Does slot B hold 17.0.2.301 firmware?** It compares all 41 firmware partitions and 9 startup partitions in both slots with our saved copies.
 2. **How big are `vbmeta`, `vbmeta_system`, `vbmeta_vendor` and `pvmfw`?** This replaces our assumed sizes.
-3. **Can slot B still start, and has the last update finished merging?**
+3. **Has the last update finished?** It also asks whether slot B can still start, but expect no answer. See below.
 4. **Which firmware versions are on each slot, and what is their downgrade-protection number?**
 5. **Is the original 17.0.2.301 package still on the phone, and does it forbid reinstalling?**
 6. **Does the phone support protected virtual machines?**
 
-OxygenOS 17.0.2.301 does not include Android's `bootctl` tool. So whether slot B can still start will probably be saved as `unknown`, which does not fail the check. The script reads the update state from where the tool would: 64 bytes of the `misc` partition, and the updater's own state file.
+**Whether slot B can start will show as `unknown`,** because OxygenOS 17.0.2.301 does not include Android's `bootctl` tool. That does not fail the check. The script reads the update state from where the tool would: 64 bytes of the `misc` partition, and the updater's own state file.
 
 If it reports an unfinished update, do not restart or install anything to clear it. Bring the saved output to the next session.
 
@@ -19,15 +19,22 @@ If it reports an unfinished update, do not restart or install anything to clear 
 
 ## How to run it
 
-1. Turn on USB debugging, connect the phone to the Mac, and allow root for the shell when asked.
-2. Run:
+1. Check that the saved images are complete and undamaged. This does not touch the phone:
+
+   ```
+   python3 scripts/check_ota.py --stock payload.bin STOCK_IMAGES_DIR
+   ```
+
+   It must say that all images match.
+2. Turn on USB debugging, connect the phone to the Mac, and allow root for the shell when asked.
+3. Run:
 
    ```
    python3 scripts/read_phone.py STOCK_IMAGES_DIR NEW_OUTPUT_FILE
    ```
 
    `STOCK_IMAGES_DIR` is the folder of saved 17.0.2.301 images. Save the output in the private folder, not in this project.
-3. Turn USB debugging off again.
+4. Remove the shell's root permission in the KernelSU app, then turn USB debugging off again. Do both even if the check failed.
 
 The last line must say `Slot check passed`. That needs a CPH2747, no unfinished update, every partition read, 17.0.2.301 firmware in both slots, and a downgrade number in the target slot that is not lower than the one in use. If it says `Do not start the first install`, see [slots.md](slots.md).
 

@@ -199,6 +199,7 @@ def test_leaving_out_the_ad_list(build, tmp_path):
         return (tmp_path / "built").read_text().splitlines()[-1]
     normal = build()
     assert normal.returncode == 0 and built() == "hosts ad list" and normal.log[-1] == "release"
+    (build.work / "build_number").unlink()
     without = build("--no-ad-list")
     assert without.returncode == 0, without.stdout
     assert finished(without) == ["system", "sign", "check"] and built() == "hosts original" and without.log[-1] == "release no ad list"
@@ -208,10 +209,31 @@ def test_leaving_out_the_ad_list(build, tmp_path):
     assert "check: would run" in build("--dry-run").stdout and "check: done" in build("--no-ad-list", "--dry-run").stdout
     # A failed build must not leave the source code in a state that the next one refuses.
     (tmp_path / "fail-m").touch()
-    assert build().returncode != 0 and build("--no-ad-list").returncode != 0
+    for args in ((), ("--no-ad-list",)):
+        (build.work / "build_number").unlink()
+        failed = build(*args)
+        assert failed.returncode != 0 and any(line.startswith("m ") for line in failed.log)
     (tmp_path / "fail-m").unlink()
+    (build.work / "build_number").unlink()
     again = build()
     assert again.returncode == 0 and built() == "hosts ad list" and again.log[-1] == "release"
+
+
+def test_two_kinds_of_build_never_share_a_number(build):
+    number = build.work / "build_number"
+    assert build().returncode == 0
+    first = number.read_text().strip()
+    result = build("--no-ad-list")
+    assert result.returncode != 0 and "Delete" in result.stderr and str(number) in result.stderr and result.log == []
+    assert (build.work / "report.json").exists()  # nothing was touched
+    # The new number must be higher, even on the same day.
+    number.unlink()
+    assert build("--no-ad-list").returncode == 0
+    second = number.read_text().strip()
+    assert int(second) > int(first) and len(second) == 10
+    assert "Delete" in build().stderr
+    # Changing something else keeps the number, as before.
+    assert build("--no-ad-list").returncode == 0 and number.read_text().strip() == second
 
 
 def test_the_real_apply_script_accepts_the_switch(tmp_path):
