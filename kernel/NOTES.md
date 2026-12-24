@@ -15,7 +15,12 @@ For the independent reviewer. Nothing here has been started on a phone.
 | `build.sh`, `fetch.py` | The core build that CI runs |
 | `build_full.sh`, `collect.py` | The whole LineageOS kernel with drivers, for the Linux PC. **Unproven** |
 | `baseline.py`, `baseline/` | Names-only lists taken from the stock 17.0.2.301 drivers |
-| `check_symbols.py` | Reports symbols stock drivers import that our build does not export |
+| `check_symbols.py` | Fails if stock drivers import a symbol our build does not export, apart from one known case |
+| `HARDENING.md` | What GrapheneOS's own kernel has that this one lacks |
+
+## Licence
+
+The files in `patches/` change the Linux kernel and are under its licence: GPL-2.0 only, with the syscall note. `COPYING` and the two files in `LICENSES/` are unchanged copies from the commit in `patches/base`. `COPYING` gives their paths in the kernel, `LICENSES/preferred/` and `LICENSES/exceptions/`.
 
 ## How LineageOS's kernel fits together
 
