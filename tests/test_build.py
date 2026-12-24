@@ -168,6 +168,26 @@ def test_only_affected_stages_run_again(build, project):
     assert finished(build()) == STAGES[3:]
 
 
+def test_files_signed_again_are_checked_again(build, project):
+    """Even when nothing that signing uses has changed since the last check."""
+    build()
+    script = project / "scripts/sign.sh"
+    good = script.read_text()
+    script.write_text("exit 1\n")
+    assert build().returncode != 0
+    script.write_text(good)
+    result = build()
+    assert result.returncode == 0 and finished(result) == ["sign", "check"]
+
+
+def test_a_crashed_check_leaves_no_old_report(build, project):
+    build()
+    (build.work / "report.json").write_text('{"passed": true}')
+    (project / "scripts/check_release.py").write_text("raise SystemExit(1)\n")
+    assert build().returncode != 0
+    assert not (build.work / "report.json").exists()
+
+
 def test_until(build):
     assert finished(build("--until", "verify")) == ["sources", "verify"]
     assert build("--until", "nonsense").returncode != 0
