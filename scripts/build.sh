@@ -1,24 +1,27 @@
 #!/usr/bin/env bash
 # Build everything in order, inside the container. Stops at the first failure. Run it again to continue.
-# Usage: build.sh [--lineage | --no-ad-list] [--dry-run] [--until STAGE] WORK_DIR KEYS_DIR
+# Usage: build.sh [--lineage | --no-ad-list] [--collect-kernel] [--dry-run] [--until STAGE] WORK_DIR KEYS_DIR
 # Stages: sources verify emulator kernel-A kernel-B kernel-C system sign check
 # --lineage builds LineageOS without its firmware instead. Stages: lineage-sources lineage-system lineage-sign lineage-check
+# --collect-kernel does not build a kernel again if its last build finished. It only collects the results again.
 # --no-ad-list builds ours without the ad list, to test whether the list is what stops an app.
 # A finished stage is skipped, unless its inputs or an earlier stage it uses have changed.
 set -euo pipefail
 
 stages=(sources verify emulator kernel-A kernel-B kernel-C system sign check)
-usage="Usage: build.sh [--lineage | --no-ad-list] [--dry-run] [--until STAGE] WORK_DIR KEYS_DIR"
+usage="Usage: build.sh [--lineage | --no-ad-list] [--collect-kernel] [--dry-run] [--until STAGE] WORK_DIR KEYS_DIR"
 fail() { echo "$*" >&2; exit 1; }
 original=("$@")
 dry=
 until=
 lineage=
 no_ads=
+collect=
 while [[ ${1:-} == --* ]]; do
   case $1 in
     --lineage) lineage=1; shift ;;
     --no-ad-list) no_ads=1; shift ;;
+    --collect-kernel) collect=1; shift ;;
     --dry-run) dry=1; shift ;;
     --until) until=${2:?$usage}; shift 2 ;;
     *) fail "$usage" ;;
@@ -27,6 +30,7 @@ done
 ad_list=${no_ads:+without}
 ad_list=${ad_list:-with}
 [[ -z $lineage || -z $no_ads ]] || fail "--no-ad-list is only for our own build"
+[[ -z $lineage || -z $collect ]] || fail "--collect-kernel is only for our own build"
 [[ -z $lineage ]] || stages=(lineage-sources lineage-system lineage-sign lineage-check)
 until=${until:-${stages[${#stages[@]}-1]}}
 [[ " ${stages[*]} " == *" $until "* ]] || fail "Unknown stage: $until"
@@ -182,8 +186,17 @@ run_emulator() {
 }
 
 run_kernel() {
-  bash "$repo/kernel/build_full.sh" "$1" "$work/kernel-src-$1" "$work/kernel-$1"
-  local file missing=0
+  local file missing=0 option= made=$work/kernel-src-$1 from
+  # What decides the source code of the kernel. Collecting an old build after a change here would give a kernel without the change.
+  from=$(cd "$repo/kernel" && find patches sources.json fetch.py apply.sh -type f -print0 | LC_ALL=C sort -z | xargs -0 openssl dgst -sha256 -r)
+  if [[ $collect && -f $made/built && $(<"$made/built") == "$1" ]]; then
+    [[ -f $made.inputs && $(<"$made.inputs") == "$from" ]] ||
+      fail "The kernel's patches or sources are not the ones this kernel was built from. Run this without --collect-kernel to build it again"
+    option=--collect
+  else
+    echo "$from" > "$made.inputs"
+  fi
+  bash "$repo/kernel/build_full.sh" "$1" "$made" "$work/kernel-$1" $option
   for file in Image dtbo.img dtb include kernel.release Module.symvers modules system_dlkm.modules.blocklist \
     modules.load.{system_dlkm,vendor_dlkm,vendor_boot,recovery}; do
     [[ -e $work/kernel-$1/$file ]] || { echo "kernel/build_full.sh did not produce $file"; missing=1; }

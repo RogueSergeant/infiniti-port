@@ -97,6 +97,25 @@ bash scripts/build.sh WORK_DIR KEYS_DIR
 - It pauses at `sign` for the passphrase, so the full run is not completely unattended. Setting `KEY_PASSPHRASE` avoids that but is less safe.
 - For a later update, delete `WORK_DIR/build_number` first, so the phone sees the new build as newer. The next number is always higher, even on the same day.
 
+### If a kernel stage fails after the kernel was built
+
+The kernel takes a long time to build. If only the last part failed, where the results are recorded and collected, it does not need building again:
+
+1. **Keep `WORK_DIR`.** The finished build is in `WORK_DIR/kernel-src-A`, `-B` or `-C`. `build.sh` does not delete it, and you should not either.
+2. See what went wrong in `WORK_DIR/logs/kernel-A.log`, and in `errors.txt` and `differences.txt` in `WORK_DIR/kernel-src-A/record`.
+3. Get the fixed scripts.
+4. Continue with:
+
+   ```
+   bash scripts/build.sh --collect-kernel WORK_DIR KEYS_DIR
+   ```
+
+A kernel whose build did not finish is built as usual. If the kernel's patches or sources have changed since the build, it stops and tells you to run it without `--collect-kernel`, because that change needs a full rebuild.
+
+Use `build.sh` for this, not `kernel/build_full.sh --collect` by hand. `build.sh` would not know that the stage is done and would build the kernel again.
+
+This has only been tested with a stand-in for the kernel build.
+
 ### Build without the ad list
 
 Only needed if a bank app fails on our build, to find out whether the ad list is the cause.
