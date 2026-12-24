@@ -14,7 +14,7 @@ import zlib
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 
-AVBTOOL_COMMIT = "27c5fd0b6166c75852b7d761509e5f22feb8391f"
+AVBTOOL_COMMIT = "b590cd64c679d376121d8a50471a72fa81791100"
 AVBTOOL_SHA256 = "5698656733ef5077d62ee30395b5ad34295a0f170fb1ba570026c760ead83782"
 KEY_NAMES = ("bluetooth", "gmscompat_lib", "media", "networkstack", "nfc", "platform", "releasekey", "sdk_sandbox", "shared")
 RELEASE = "6.12.81-android16-test"
