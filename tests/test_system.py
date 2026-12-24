@@ -266,7 +266,7 @@ def check_all(release, keys, avbtool, *build, same_build=True):
     """Most tests change the unpacked files to stand for a bad build, so target_files.zip must hold the same."""
     if same_build:
         rf.zip_target(release / "signed", release / "target")
-    build = build or ("--kernel", release / "kernel")
+    build = build or ("--kernel", release / "kernel", "--source", release / "source")
     result = subprocess.run([sys.executable, rf.ROOT / "scripts/check_release.py", *options(release, keys, avbtool, *build)],
                             capture_output=True, text=True)
     return result, json.loads((release / "report.json").read_text())
@@ -289,7 +289,7 @@ def test_whole_release_passes(release, keys, avbtool):
 
 def test_whole_release_shows_the_known_exception(release, keys, avbtool, monkeypatch):
     # Real public key, but no private half here, so only the reporting is replaced.
-    monkeypatch.setattr(sys, "argv", ["x", *options(release, keys, avbtool, "--kernel", release / "kernel")])
+    monkeypatch.setattr(sys, "argv", ["x", *options(release, keys, avbtool, "--kernel", release / "kernel", "--source", release / "source")])
     import check_release
     monkeypatch.setattr(check_release.check_avb, "known_exceptions", lambda *_: ["pvmfw: test"])
     with pytest.raises(SystemExit) as result:
@@ -311,7 +311,7 @@ def test_whole_release_reports_every_kind_of_problem(release, keys, avbtool, tmp
     (release / "signed/target_files.zip").write_bytes(b"x")
     result, report = check_all(release, keys, avbtool, same_build=False)
     assert result.returncode == 1 and not report["passed"]
-    assert all(report["problems"].values()) and len(report["problems"]) == 10
+    assert all(report["problems"].values()) and len(report["problems"]) == 11
 
 
 @pytest.mark.parametrize("parts,kind,text", [
@@ -352,9 +352,29 @@ def test_lineage_release_gets_the_same_checks(release, keys, avbtool, name, data
     assert check_all(release, keys, avbtool, "--lineage", "user")[1]["problems"][kind]
 
 
+def test_a_driver_with_other_contents_fails_the_release(release, keys, avbtool):
+    """Same name, version and symbols as ours, so only the byte comparison notices."""
+    path = release / "target/VENDOR_DLKM/lib/modules/touch-panel.ko"
+    path.write_bytes(path.read_bytes() + b"x")
+    result, report = check_all(release, keys, avbtool)
+    assert result.returncode == 1 and [k for k, v in report["problems"].items() if v] == ["kernel parts in system"]
+
+
+def test_other_overlays_fail_the_release(release, keys, avbtool, tmp_path):
+    replace_images(release, keys, avbtool, tmp_path, dtbo=b"other" * 1000)
+    result, report = check_all(release, keys, avbtool)
+    assert result.returncode == 1 and [k for k, v in report["problems"].items() if v] == ["kernel parts in system"]
+
+
+def test_our_build_needs_the_source_folder(release, keys, avbtool):
+    args = options(release, keys, avbtool, "--kernel", release / "kernel")
+    result = subprocess.run([sys.executable, rf.ROOT / "scripts/check_release.py", *args], capture_output=True, text=True)
+    assert result.returncode == 2 and "--source" in result.stderr and not (release / "report.json").exists()
+
+
 def test_build_without_the_ad_list(release, keys, avbtool):
     """The report must say which kind it is, and each kind must be what it claims."""
-    ours = ("--kernel", release / "kernel")
+    ours = ("--kernel", release / "kernel", "--source", release / "source")
     assert check_all(release, keys, avbtool)[1]["ad_list"] is True
     assert "Build: ours, with the ad list" in confirm(release)[1]
     assert "the ad list is still in" in "".join(check_all(release, keys, avbtool, *ours, "--no-ad-list")[1]["problems"]["ad list"])
@@ -369,7 +389,7 @@ def test_build_without_the_ad_list(release, keys, avbtool):
 def test_damaged_hosts_file(release, keys, avbtool, text):
     (release / "target/SYSTEM/etc/hosts").write_text(text)
     for more in ((), ("--no-ad-list",)):
-        assert check_all(release, keys, avbtool, "--kernel", release / "kernel", *more)[1]["problems"]["ad list"]
+        assert check_all(release, keys, avbtool, "--kernel", release / "kernel", "--source", release / "source", *more)[1]["problems"]["ad list"]
 
 
 def test_lineage_never_takes_the_ad_list_option(release, keys, avbtool):

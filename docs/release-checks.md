@@ -5,6 +5,7 @@
 | Script | What must be true |
 |---|---|
 | `check_modules.py` | Every expected driver is present, matches our kernel, and finds everything it needs. Every file named in a load list exists |
+| `check_built.py` | Every driver, `dtb` and `dtbo` in the system is exactly the one from our kernel build. Android's build strips debug information from most drivers, so this strips ours with the same tool and compares every byte |
 | `check_avb.py` | Images fit their partitions, are signed with our key, match their recorded hashes, and have verification flags of 0 |
 | `check_boot.py` | The kernel inside `boot`, and any in `recovery`, is exactly the one from stage C. No start option turns SELinux off |
 | `check_system.py` | A `user` build, in the system and in recovery. SELinux enforcing, in the readable and the compiled policy. No root or debugging tools, and no public test keys on apps, modules or the code inside modules |
@@ -16,7 +17,7 @@ The report records the SHA-256 of `ota.zip`, `images.zip` and `target_files.zip`
 
 **The LineageOS build** gets the same checks with two differences. Its kernel is not from our kernel stages, so its drivers are compared with each other and with the kernel version in `boot`. The larger memory layout is not required. A `userdebug` build may also have a short list of test-only SELinux exceptions.
 
-**Stages A and B** have the same driver checksums, so the driver check cannot tell them apart. The kernel check can, because it compares the whole kernel.
+**Stages A and B** have the same driver checksums, so `check_modules.py` cannot tell them apart. `check_built.py` and the kernel check can, because they compare whole files.
 
 `scripts/stock_baseline.json` holds the values from OxygenOS 17.0.2.301 (CPH2747) that these compare against.
 
@@ -53,3 +54,16 @@ From the code, the signing tool should also remove the outer test signature when
 - LineageOS ships its own `pvmfw` on this phone, so including it is the tested arrangement.
 
 With the bootloader unlocked, none of this stops someone who has the phone in their hands from replacing these images.
+
+## The most likely first false alarm
+
+`kernel parts in system` compares every driver byte for byte. We worked out what Android's build does to drivers by reading its source at our exact version, not by running a build. So this check could fail on the first real build although nothing is wrong.
+
+| It says | What it probably means |
+|---|---|
+| `cannot compare the vendor drivers` | The check could not find or run the strip tool. It says nothing about the drivers |
+| `Every vendor driver differs and every system_dlkm driver is right` | Probably a false alarm. The build may do something to drivers that we do not know of |
+| Only some drivers differ, or any in `SYSTEM_DLKM` | **Probably real.** The system holds drivers from another kernel build |
+| `not the device trees` or `dtbo: not the one` | **Probably real,** for the same reason |
+
+**Do not install in any of these cases.** Find the cause first. If it is a false alarm, the check has to be corrected, not skipped.
