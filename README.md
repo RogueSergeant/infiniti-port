@@ -8,5 +8,6 @@ It contains patches, pinned source lists, device configuration, build scripts an
 
 - The bootloader must stay unlocked. Locking it with a custom system may permanently brick the phone.
 - There is no verified boot protection while it is unlocked.
+- This is not GrapheneOS's hardened kernel, and it is older. Most of GrapheneOS's extra kernel protections are missing, including blocking USB data while the phone is locked. See `kernel/HARDENING.md`.
 
 Kernel patches are GPL-2.0. Other files keep the licence of the project they came from, and original files are Apache-2.0.
