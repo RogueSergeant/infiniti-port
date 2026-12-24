@@ -104,7 +104,7 @@ Differences from LineageOS's own build:
 - projects are fetched by commit instead of with `repo`, and the project list Kleaf needs is written by `fetch.py`
 - stages B and C are committed locally with fixed details, so the version string is repeatable
 
-`collect.py` then writes the layout `scripts/check_modules.py` reads. It stops if a driver in a load list was not built, if any driver has a different version string, or if two export the same symbol. The merged `Module.symvers` is made from the kernel's list and the checksums inside each finished driver. That method was tried on the stock drivers: all 3,502 checksums they import from each other matched.
+`collect.py` then writes the layout `scripts/check_modules.py` and `device/apply.py` read. LineageOS's build installs the audio headers without their `audio/` folder; `collect.py` puts it back, because `device/apply.py` expects it. It stops if a driver in a load list was not built, if any driver has a different version string, or if two export the same symbol. The merged `Module.symvers` is made from the kernel's list and the checksums inside each finished driver. That method was tried on the stock drivers: all 3,502 checksums they import from each other matched.
 
 ## Baselines
 

@@ -1,13 +1,15 @@
-"""Turn a Kleaf dist folder into the layout scripts/check_modules.py reads.
+"""Turn a Kleaf dist folder into the layout scripts/check_modules.py and device/apply.py read.
 
-Usage: collect.py DIST LISTS OUT
+Usage: collect.py DIST LISTS AUDIO OUT
 LISTS holds modules.load.vendor_dlkm, .vendor_boot and .recovery.
+AUDIO is the audio driver's include/uapi/audio source folder.
 """
 import pathlib
 import re
 import shutil
 import struct
 import sys
+import tarfile
 
 import baseline
 
@@ -51,8 +53,31 @@ def release(image):
     return found.pop().decode()
 
 
+def device_trees(dist):
+    trees = sorted(dist.glob("*.dtb"))
+    if not trees or sum(p.stat().st_size for p in trees) != (dist / "dtb.img").stat().st_size:
+        raise ValueError("the .dtb files do not add up to dtb.img")
+    return trees
+
+
+def headers(dist, audio, out):
+    """Unpack the installed headers. Kleaf drops audio/ from the audio driver's, so put it back."""
+    archive, = dist.glob("*_kernel-uapi-headers.tar.gz")
+    with tarfile.open(archive) as tar:
+        tar.extractall(out / "unpacked", filter="data")
+    (out / "unpacked/usr/include").rename(out / "include")
+    shutil.rmtree(out / "unpacked")
+    names = [p.relative_to(audio) for p in sorted(audio.rglob("*.h"))]
+    if not names:
+        raise ValueError(f"no audio headers in {audio}")
+    for name in names:
+        target = out / "include/audio" / name
+        target.parent.mkdir(parents=True, exist_ok=True)
+        (out / "include" / name).rename(target)
+
+
 def main():
-    dist, lists, out = map(pathlib.Path, sys.argv[1:])
+    dist, lists, audio, out = map(pathlib.Path, sys.argv[1:])
     image = (dist / "Image").read_bytes()
     version = release(image)
     modules = {p.name: p.read_bytes() for p in sorted(dist.glob("*.ko"))}
@@ -68,6 +93,7 @@ def main():
                 problems.append(f"{symbol} is exported by {owner[symbol]} and {name}")
             owner[symbol] = name
             symvers.append(f"0x{checksum:08x}\t{symbol}\t{name.removesuffix('.ko')}\t{kind}\t")
+    trees = device_trees(dist)
     loads = {}
     for place in PLACES:
         source = dist / "system_dlkm.modules.load" if place == "system_dlkm" else lists / f"modules.load.{place}"
@@ -86,8 +112,12 @@ def main():
         (out / "modules" / name).write_bytes(data)
     for place, load in loads.items():
         baseline.write(out / f"modules.load.{place}", load)
-    for name in ("dtb.img", "dtbo.img"):
+    for name in ("dtb.img", "dtbo.img", "system_dlkm.modules.blocklist"):
         shutil.copy(dist / name, out / name)
+    (out / "dtb").mkdir()
+    for tree in trees:
+        shutil.copy(tree, out / "dtb")
+    headers(dist, audio, out)
     print(f"{version}: {len(modules)} drivers, {len(symvers)} symbols")
 
 

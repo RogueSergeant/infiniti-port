@@ -1,3 +1,4 @@
+import io
 import json
 import os
 import pathlib
@@ -6,6 +7,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import tarfile
 
 import pytest
 
@@ -362,6 +364,17 @@ def built_module(symbol, checksum, release="6.12.81-4k", gpl=True, crc=True):
     return header + data + b"".join(headers)
 
 
+HEADERS = ("linux/msm_ipa.h", "linux/qti-smmu-proxy.h", "linux/msm_audio.h", "display/drm/sde_drm.h")
+
+
+def pack_headers(folder, names, prefix="usr/include/"):
+    with tarfile.open(folder / "canoe_perf_kernel-uapi-headers.tar.gz", "w:gz") as tar:
+        for name in names:
+            entry = tarfile.TarInfo(prefix + name)
+            entry.size = len(name)
+            tar.addfile(entry, io.BytesIO(name.encode()))
+
+
 @pytest.fixture
 def dist(tmp_path):
     folder, lists = tmp_path / "dist", tmp_path / "lists"
@@ -374,9 +387,13 @@ def dist(tmp_path):
     (folder / "system_dlkm.modules.load").write_text("kernel/drivers/a.ko\n")
     for place in collect.PLACES[1:]:
         (lists / f"modules.load.{place}").write_text("b.ko\na.ko\n")
-    for name in ("dtb.img", "dtbo.img"):
-        (folder / name).write_text(name)
-    return folder, lists, tmp_path / "result"
+    for name, text in {"a.dtb": "one", "b.dtb": "two", "dtb.img": "twoone", "dtbo.img": "x", "system_dlkm.modules.blocklist": "blocklist zram\n"}.items():
+        (folder / name).write_text(text)
+    audio = tmp_path / "audio"
+    (audio / "linux").mkdir(parents=True)
+    (audio / "linux/msm_audio.h").write_text("source")
+    pack_headers(folder, HEADERS)
+    return folder, lists, audio, tmp_path / "result"
 
 
 def run_collect(dist):
@@ -386,7 +403,15 @@ def run_collect(dist):
 def test_collect_makes_the_agreed_layout(dist):
     result = run_collect(dist)
     assert result.returncode == 0, result.stderr
-    out = dist[2]
+    out = dist[-1]
+    assert sorted(p.name for p in out.iterdir()) == [
+        "Image", "Module.symvers", "dtb", "dtb.img", "dtbo.img", "include", "kernel.release", "modules",
+        "modules.load.recovery", "modules.load.system_dlkm", "modules.load.vendor_boot", "modules.load.vendor_dlkm",
+        "system_dlkm.modules.blocklist"]
+    assert sorted(p.name for p in (out / "dtb").iterdir()) == ["a.dtb", "b.dtb"]
+    assert sorted(str(p.relative_to(out / "include")) for p in (out / "include").rglob("*.h")) == [
+        "audio/linux/msm_audio.h", "display/drm/sde_drm.h", "linux/msm_ipa.h", "linux/qti-smmu-proxy.h"]
+    assert (out / "include/audio/linux/msm_audio.h").read_text() == "linux/msm_audio.h"
     assert (out / "kernel.release").read_text() == "6.12.81-4k\n"
     assert (out / "modules.load.system_dlkm").read_text() == "a.ko\n"
     assert (out / "modules.load.recovery").read_text() == "b.ko\na.ko\n"
@@ -407,6 +432,13 @@ def test_collect_makes_the_agreed_layout(dist):
     lambda d, l: (d / "dtbo.img").unlink(),
     lambda d, l: (l / "modules.load.recovery").write_text(""),
     lambda d, l: (d / "system_dlkm.modules.load").unlink(),
+    lambda d, l: (d / "system_dlkm.modules.blocklist").unlink(),
+    lambda d, l: (d / "a.dtb").unlink(),
+    lambda d, l: [p.unlink() for p in d.glob("*.dtb")],
+    lambda d, l: (d / "canoe_perf_kernel-uapi-headers.tar.gz").unlink(),
+    lambda d, l: pack_headers(d, [n for n in HEADERS if "audio" not in n]),
+    lambda d, l: pack_headers(d, HEADERS, prefix="../"),
+    lambda d, l: (l.parent / "audio/linux/msm_audio.h").unlink(),
 ])
 def test_collect_fails_on_an_incomplete_build(dist, breakage):
     breakage(*dist[:2])

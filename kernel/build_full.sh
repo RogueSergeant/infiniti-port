@@ -66,4 +66,5 @@ rm -rf "$dist"
 
 find "$out" -mindepth 1 -delete
 touch "$out/.build_full"
-python3 "$here/collect.py" "$dist" "$work/lists" "$out"
+python3 "$here/collect.py" "$dist" "$work/lists" \
+  "$work/vendor/oneplus/sm8850-modules/qcom/opensource/audio-kernel/include/uapi/audio" "$out"
