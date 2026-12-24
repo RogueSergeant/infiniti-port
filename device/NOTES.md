@@ -55,6 +55,29 @@ Ways to support eSIM, none implemented:
 
 GrapheneOS already handles Google's app: it is off until enabled in Settings, loses two permissions and cannot see Google Play. GrapheneOS says it contacts Google only if the carrier uses a Google service. It is still a closed, privileged app. The switch app is open source, but would be signed as part of the system and can control the modem's SIM slots. GrapheneOS has no equivalent, because Pixels do not share a slot this way.
 
+eSIM is left out of the first build. The need is travel only: adding, switching and removing eSIMs for a trip. That rules out the first option, so eSIM would be a separate later patch. **Keep the home SIM in slot 1**, because turning eSIM on disconnects the physical SIM in slot 2.
+
+### OpenEUICC instead of Google's app
+
+Read at commit `a281500f` (18 December 2026) against GrapheneOS 2026121600. Nothing was built or run.
+
+| | OpenEUICC | Google's app (`EuiccGoogle`) |
+|---|---|---|
+| Source and licence | Open, GPL 3.0 only. Its eSIM library is LGPL 2.1, and the project artwork does not allow commercial use | Closed, copied from OnePlus's firmware |
+| Maintenance | Active, mostly by one person. No official release of the system version, only of its sister app EasyEUICC (1.7.2, September 2026) | Google's, but frozen at the copied version unless replaced |
+| Add, switch and delete | All in the code, including QR codes, typed codes and `lpa:` links | Yes |
+| Contacts | The server named in the eSIM code. Sends the phone's IMEI by default. No Google or central discovery server found in the code | The operator's server, and Google if the carrier uses its service |
+| GrapheneOS limits | None specific to it. Always on | Off by default, two permissions removed, cannot see Google Play |
+| Ordinary factory reset | Does not erase eSIMs, even if asked to. Delete them by hand first | Not checked |
+| Evidence on OnePlus | Forum reports of it failing to open on OnePlus 9 Pro, 11 and 13. One log shows missing permissions, which fits an ordinary install rather than a built-in app | LineageOS includes it for this phone |
+
+- **Permissions:** it needs to change phone state, read private phone state, manage eSIMs and use the secure element. All four can go to a built-in privileged app, so it does not need the system signing key that its build file asks for.
+- **With LineageOS's switch app:** still needed, because OpenEUICC cannot move OnePlus's slot 2 switch. The switch app uses Android's standard eSIM interface, which OpenEUICC provides, so the two should fit together.
+- **Doubt:** each time OpenEUICC starts, it closes every extra channel on all SIM cards. The switch app or calling may be using one. Test this on the phone.
+- **Duress password:** GrapheneOS erases eSIMs without using either app. With slot 2 set to the physical SIM the chip is disconnected, so stored eSIMs would probably survive.
+
+**Recommendation (unproven):** try OpenEUICC first in the later patch, pinned and built from source, without the system signing key. Install only one of the two apps. Use Google's app only if OpenEUICC fails on the phone.
+
 ## Overlays and carrier settings
 
 Android silently ignores an overlay value that does not fit, so `device/lint_overlays.py` applies Android's own rules to every installed overlay. It also checks that each phone service an overlay names is installed. No value failed the resource rules. These carrier and calling values are removed:
