@@ -45,10 +45,10 @@ inputs() {
     system) echo device/apply.sh device/lint_overlays.py device patches hosts ;;
     lineage-sources) echo scripts/lineage_sources.xml scripts/lineage_vendor.xml ;;
     lineage-system) echo device/apply.sh device patches manifest/infiniti.xml ;;
-    lineage-check) echo scripts/check_ota.py scripts/check_avb.py scripts/sparse.py scripts/stock_baseline.json scripts/public_test_keys.json ;;
-    sign | lineage-sign) echo scripts/sign.sh scripts/sign_inside.sh scripts/sign_args.py scripts/check_keys.sh scripts/check_swap.sh ;;
-    check) echo scripts/check_release.py scripts/check_avb.py scripts/check_modules.py scripts/check_ota.py \
-      scripts/check_system.py scripts/sparse.py scripts/elf64.py scripts/stock_baseline.json scripts/public_test_keys.json ;;
+    sign | lineage-sign) echo scripts/sign.sh scripts/sign_inside.sh scripts/sign_args.py scripts/check_keys.sh scripts/check_swap.sh \
+      scripts/check_place.sh scripts/find_keys.py scripts/openssl_guard.sh ;;
+    check | lineage-check) echo scripts/check_release.py scripts/check_avb.py scripts/check_boot.py scripts/check_images.py \
+      scripts/check_modules.py scripts/check_ota.py scripts/check_report.py scripts/check_system.py scripts/sparse.py scripts/elf64.py scripts/stock_baseline.json scripts/public_test_keys.json ;;
   esac
 }
 
@@ -70,7 +70,7 @@ fingerprint() {
   read -ra files < <(inputs "$1" | tr '\n' ' ')
   {
     (cd "$repo" && find "${files[@]}" -type f -not -name '*.pyc' -print0 | LC_ALL=C sort -z | xargs -0 openssl dgst -sha256 -r)
-    [[ $1 != lineage-system ]] || echo "$variant"
+    [[ $1 != lineage-system && $1 != lineage-check ]] || echo "$variant"
     for need in $(needs "$1"); do cat "$work/state/$need" 2>/dev/null || echo "$need not done"; done
   } | openssl dgst -sha256 -r | cut -d' ' -f1
 }
@@ -223,16 +223,21 @@ without() {
 
 run_lineage-system() {
   git -C "$src/$common" checkout -q -- BoardConfigCommon.mk
+  git -C "$src/vendor/lineage" checkout -q -- config/common.mk
   # Never package firmware such as abl and xbl, and keep verification on.
   bash "$repo/device/apply.sh" --firmware-only "$src"
   without '--flags 3' "$src/$common/BoardConfigCommon.mk"
+  # Otherwise recovery would also accept LineageOS's official installer, which writes abl and xbl.
+  without 'product/security/lineage$' "$src/vendor/lineage/config/common.mk"
   package lineage_infiniti "lineage_infiniti-cp2a-$variant" "$work/lineage-unsigned"
 }
 
-run_sign() { sign_files unsigned signed; }
-run_lineage-sign() { sign_files lineage-unsigned lineage-signed; }
+run_sign() { sign_files unsigned signed report.json; }
+run_lineage-sign() { sign_files lineage-unsigned lineage-signed lineage-report.json; }
 
 sign_files() {
+  # The old report is about older files, so it must not outlive them, even if signing fails.
+  rm -f "$work/$3"
   [[ -n ${KEY_PASSPHRASE:-} ]] || { read -rsp "Key passphrase: " KEY_PASSPHRASE; echo; export KEY_PASSPHRASE; }
   bash "$repo/scripts/check_keys.sh" "$keys"
   set_aside "$work/$2"
@@ -244,7 +249,7 @@ run_check() {
   mkdir "$work/unpacked"
   rm -f "$work/report.json"
   unzip -q "$work/signed/target_files.zip" -d "$work/unpacked"
-  python3 "$repo/scripts/check_release.py" "$work/unpacked" "$work/signed/ota.zip" --keys "$keys" \
+  python3 "$repo/scripts/check_release.py" "$work/unpacked" "$work/signed" --keys "$keys" \
     --avbtool "$src/external/avb/avbtool.py" --kernel "$work/kernel-C" --module-lists "$src/$common" --report "$work/report.json"
 }
 
@@ -252,9 +257,9 @@ run_lineage-check() {
   set_aside "$work/lineage-unpacked"
   mkdir "$work/lineage-unpacked"
   unzip -q "$work/lineage-signed/target_files.zip" -d "$work/lineage-unpacked"
-  grep -qx "ro.build.type=$variant" "$work/lineage-unpacked/SYSTEM/build.prop" || fail "This is not a $variant build"
-  python3 "$repo/scripts/check_ota.py" "$work/lineage-signed/ota.zip" "$work/lineage-unpacked/IMAGES" "$keys/releasekey.x509.pem"
-  python3 "$repo/scripts/check_avb.py" "$work/lineage-unpacked/IMAGES" "$src/external/avb/avbtool.py" "$keys/avb_pkmd.bin"
+  rm -f "$work/lineage-report.json"
+  python3 "$repo/scripts/check_release.py" "$work/lineage-unpacked" "$work/lineage-signed" --keys "$keys" --lineage "$variant" \
+    --avbtool "$src/external/avb/avbtool.py" --module-lists "$src/$common" --report "$work/lineage-report.json"
 }
 
 # Keep one older copy instead of deleting results.
@@ -264,6 +269,8 @@ set_aside() {
   mv "$1" "$1.old"
 }
 
+source "$repo/scripts/check_place.sh"
+keys_apart "$keys" "$repo" "$work"
 check_inputs || fail "Some inputs are missing or broken"
 if [[ $dry ]]; then
   for stage in "${stages[@]}"; do

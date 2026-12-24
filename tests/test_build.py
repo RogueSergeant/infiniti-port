@@ -19,6 +19,7 @@ VENDOR, COMMON = "vendor/oneplus/infiniti", "device/oneplus/sm8850-common"
 LINEAGE = {
     VENDOR: {"BoardConfigVendor.mk": "AB_OTA_PARTITIONS += \\\n    abl \\\n    xbl\n",
              "Android.mk": "LOCAL_PATH := x\n$(call add-radio-file-sha1-checked,radio/abl.img,00)\nendif\n"},
+    "vendor/lineage": {"config/common.mk": "PRODUCT_EXTRA_RECOVERY_KEYS += \\\n    vendor/lineage/build/target/product/security/lineage\n\nX := 1\n"},
     COMMON: {"BoardConfigCommon.mk": "BOARD_AVB_ENABLE := true\nBOARD_AVB_MAKE_VBMETA_IMAGE_ARGS += --flags 3\n"},
 }
 
@@ -56,7 +57,10 @@ mkdir -p "$1/build"
     script("scripts/emulator_test.sh", f"echo emulator >> {log}\n")
     script("scripts/check_keys.sh", f"echo keys >> {log}\n")
     script("scripts/sign.sh", f'echo sign >> {log}\nmkdir "$3"\ncp "$1/target_files.zip" "$3"\n')
-    script("scripts/check_release.py", f"open({str(log)!r}, 'a').write('release\\n')\n")
+    # Writes a report that passes, unless told to fail.
+    script("scripts/check_release.py", f"import os, sys\nopen({str(log)!r}, 'a').write(' '.join(['release', *sys.argv[sys.argv.index('--lineage'):][:2]]) + '\\n' "
+           f"if '--lineage' in sys.argv else 'release\\n')\nos.path.exists({str(tmp_path / 'bad-ota')!r}) and sys.exit(1)\n"
+           "open(sys.argv[sys.argv.index('--report') + 1], 'w').write('passed')\n")
     return top
 
 
@@ -88,6 +92,7 @@ X
     for folder, files in LINEAGE.items():
         (tree / folder).mkdir(parents=True)
         for name, text in files.items():
+            (tree / folder / name).parent.mkdir(exist_ok=True)
             (tree / folder / name).write_text(text)
         for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "t"]):
             rf.run("/usr/bin/git", "-C", tree / folder, *args)
@@ -237,10 +242,7 @@ def test_incomplete_kernel_output_stops(build, tmp_path):
 
 
 @pytest.fixture
-def lineage(build, project):
-    for name in ("check_ota.py", "check_avb.py"):
-        (project / "scripts" / name).write_text(f"import sys\nopen({str(build.work.parent / 'log')!r}, 'a').write('{name}\\n')\n"
-                                                f"sys.exit(__import__('os').path.exists({str(build.work.parent / 'bad-ota')!r}))\n")
+def lineage(build):
     return lambda *args: build("--lineage", *args)
 
 
@@ -257,22 +259,56 @@ def test_lineage_is_built_without_firmware_and_checked(lineage, build):
     result = lineage()
     assert result.returncode == 0, result.stdout + result.stderr + str(logs(build))
     assert finished(result) == LINEAGE_STAGES
-    assert result.log[-4:] == ["keys", "sign", "check_ota.py", "check_avb.py"]
+    assert result.log[-3:] == ["keys", "sign", "release --lineage user"]
     assert result.log.index("apply --firmware-only") < result.log.index("lunch lineage_infiniti-cp2a-user")
     tree = build.work / "lineage"
     assert not (tree / VENDOR / "BoardConfigVendor.mk").exists()
     assert (tree / COMMON / "BoardConfigCommon.mk").read_text() == "BOARD_AVB_ENABLE := true\n"
+    # Recovery must not accept LineageOS's official installer.
+    assert "security/lineage" not in (tree / "vendor/lineage/config/common.mk").read_text()
+    assert (build.work / "lineage-report.json").exists() and not (build.work / "report.json").exists()
     assert (build.work / "lineage-signed").exists() and not (build.work / "signed").exists()
     assert lineage().log == []
 
 
-def test_lineage_kind_can_be_changed_and_is_checked(build, lineage, tmp_path):
+def test_lineage_kind_can_be_changed(build, lineage):
     lineage()
     result = build("--lineage", LINEAGE_VARIANT="userdebug")
-    assert "lunch lineage_infiniti-cp2a-userdebug" in result.log
-    # The stand-in build is still a user build, so asking for userdebug must fail the check.
-    assert result.returncode != 0 and "This is not a userdebug build" in logs(build)["lineage-check.log"]
+    assert result.returncode == 0 and "lunch lineage_infiniti-cp2a-userdebug" in result.log and result.log[-1] == "release --lineage userdebug"
     assert build("--lineage", LINEAGE_VARIANT="eng").returncode != 0
+
+
+def test_our_build_never_takes_the_lineage_kind(build):
+    result = build(LINEAGE_VARIANT="userdebug")
+    assert result.returncode == 0 and "lunch infiniti-cur-user" in result.log and result.log[-1] == "release"
+
+
+@pytest.mark.parametrize("mode,report", [((), "report.json"), (("--lineage",), "lineage-report.json")])
+def test_old_report_never_outlives_a_new_signing(build, project, tmp_path, mode, report):
+    signing = "lineage-sign" if mode else "sign"
+    assert build(*mode).returncode == 0 and (build.work / report).exists()
+    script = project / "scripts/sign.sh"
+    good = script.read_text()
+    script.write_text(good + "# changed\n")
+    assert build(*mode, "--until", signing).returncode == 0
+    assert not (build.work / report).exists()
+    assert build(*mode).returncode == 0 and (build.work / report).exists()
+    script.write_text("exit 1\n")
+    assert build(*mode, "--until", signing).returncode != 0
+    assert not (build.work / report).exists()
+
+
+def test_a_wrong_passphrase_also_removes_the_report(build, project):
+    build()
+    (project / "scripts/check_keys.sh").write_text("exit 1\n")
+    assert build().returncode != 0 and not (build.work / "report.json").exists()
+
+
+@pytest.mark.parametrize("place", ["work/keys", "work/home/keys", "project/keys"])
+def test_keys_inside_the_build_or_project_are_refused(build, project, place):
+    for mode in ((), ("--dry-run",)):
+        result = subprocess.run(["bash", project / "scripts/build.sh", *mode, build.work, build.work.parent / place], env=build.env, capture_output=True, text=True)
+        assert result.returncode != 0 and "Keep the keys outside" in result.stderr
 
 
 @pytest.mark.parametrize("memory,options,expected", [

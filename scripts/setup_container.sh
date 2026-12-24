@@ -23,6 +23,7 @@ if podman container exists "$name"; then
 fi
 podman build -t "$image" -f "$here/Containerfile" "$here"
 mkdir -p "$work/home"
-# A separate home folder keeps build files out of your own.
+podman run --rm "$image" cat /etc/infiniti-packages.txt > "$work/container-packages.txt"
+# A separate home folder keeps build files out of your own. Your own stays reachable by its full path.
 distrobox create --yes --no-entry --name "$name" --image "$image" --home "$work/home" --volume "$work:$work"
-echo "Enter it with: distrobox enter $name"
+echo "Package versions are in $work/container-packages.txt. Enter it with: distrobox enter $name"

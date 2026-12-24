@@ -1,8 +1,8 @@
 """Check the contents of the signed target files: build type, SELinux, root tools and app signatures.
 
-check_system.py TARGET_FILES_DIR KEYS_DIR AVBTOOL [VA_BITS]
+check_system.py TARGET_FILES_DIR KEYS_DIR AVBTOOL
 """
-import collections
+import base64
 import hashlib
 import json
 import pathlib
@@ -14,43 +14,126 @@ import tempfile
 import zipfile
 import zlib
 
+import check_boot
+
 PUBLIC_KEYS = json.loads((pathlib.Path(__file__).resolve().parent / "public_test_keys.json").read_text())
 ROOT_FILES = re.compile(r"(^|/)(su|ksud|magisk\w*|supersu|daemonsu|libmagisk\w*\.so|kernelsu\w*(\.ko|\.apk)|apatch\w*)$", re.I)
 ROOT_CONFIG = re.compile(rb"^CONFIG_(KSU|KPM|APATCH)\w*=(y|m)$", re.M)
 ROOT_MARKS = (b"KernelSU", b"kernelsu", b"susfs", b"topjohnwu")
+DEBUG_FILES = {"adb_keys", "force_debuggable", "adb_debug.prop"}
+WEAKENS = re.compile(r"^[^#\n]*?(setenforce\s+0|/sys/fs/selinux/enforce\s+0|echo\s+0\s*>+\s*/sys/fs/selinux/enforce|setprop\s+(ro\.debuggable\s+1|"
+                     r"ro\.adb\.secure\s+0|ro\.secure\s+0|service\.adb\.root\s+1)|seclabel\s+u:r:su:s0).*$", re.M)
+# Test-only domains that LineageOS leaves unprotected in userdebug builds. Never accepted in a user build.
+USERDEBUG_PERMISSIVE = {"su", "recovery", "backuptool", "qti-testscripts", "vendor-qti-testscripts", "vendor_pdt_app", "vendor_cta_app",
+                        "vendor_logkit_app", "aoncameraservice_app", "vendor_hal_debugutils_default"}
 SIGNING_BLOCK = b"APK Sig Block 42"
 SCHEMES = {0x7109871A: "v2", 0xF05368C0: "v3", 0x1B93AD61: "v3.1"}
 
 
 def read_props(path):
-    return dict(line.split("=", 1) for line in path.read_text(errors="replace").splitlines()
+    return dict(line.strip().split("=", 1) for line in path.read_text(errors="replace").splitlines()
                 if "=" in line and not line.startswith("#"))
 
 
-def check_build(top):
+def prop_files(top):
+    return sorted(p for p in top.rglob("*") if p.is_file() and (p.suffix == ".prop" or p.name == "prop.default")
+                  and not p.relative_to(top).parts[0] in ("META", "OTA"))
+
+
+def check_build(top, kind="user"):
     problems = []
-    props = read_props(top / "SYSTEM/build.prop")
-    wanted = {"ro.build.type": "user", "ro.build.tags": "release-keys", "ro.debuggable": "0", "ro.secure": "1"}
-    merged = {}
-    for path in sorted(top.glob("*/**/build.prop")):
-        for name, value in read_props(path).items():
-            merged.setdefault(name, set()).add(value)
-    for name, value in wanted.items():
-        found = merged.get(name, set())
-        if name in ("ro.build.type", "ro.build.tags") and props.get(name) != value:
-            problems.append(f"{name} is {props.get(name)}, must be {value}")
-        elif found - {value}:
-            problems.append(f"{name} is set to {sorted(found)}, must be {value}")
-    for name, values in merged.items():
-        if re.fullmatch(r"ro\.\w+\.build\.(type|tags)", name):
-            value = wanted["ro.build." + name.rsplit(".", 1)[1]]
-            if values != {value}:
-                problems.append(f"{name} is {sorted(values)}, must be {value}")
+    fixed = {"ro.debuggable": "0", "ro.secure": "1", "ro.adb.secure": "1"}
+    wanted = {**fixed, "ro.force.debuggable": "0", "service.adb.root": "0", "ro.build.type": kind, "ro.build.tags": "release-keys"}
+    seen = {}
+    for path in prop_files(top):
+        name = path.relative_to(top)
+        props = read_props(path)
+        for prop, value in props.items():
+            need = wanted.get(re.sub(r"^ro\.\w+\.build\.(type|tags)$", r"ro.build.\1", prop))
+            if need and value != need:
+                problems.append(f"{name}: {prop} is set to {[value]}, must be {need}")
+            if prop in ("persist.sys.usb.config", "sys.usb.config") and "adb" in value.split(","):
+                problems.append(f"{name}: USB debugging is on from the start")
+        seen.setdefault("RECOVERY" if name.parts[0] == "RECOVERY" else "system", {}).update(props)
+    main = read_props(top / "SYSTEM/build.prop")
+    for prop in ("ro.build.type", "ro.build.tags"):
+        if main.get(prop) != wanted[prop]:
+            problems.append(f"{prop} is {main.get(prop)}, must be {wanted[prop]}")
+    problems += [f"{prop} is not set" for prop in fixed if prop not in seen.get("system", {})]
+    problems += [f"RECOVERY/RAMDISK/prop.default: {prop} is not set" for prop in fixed if prop not in seen.get("RECOVERY", {})]
     return problems
 
 
-def check_selinux(top):
+def check_debugging(top):
+    """Files and startup commands that open the phone up, whatever the build says about itself."""
     problems = []
+    for path in sorted(top.rglob("*")):
+        name = path.relative_to(top)
+        if path.name in DEBUG_FILES:
+            problems.append(f"debugging file present: {name}")
+        if path.suffix in (".rc", ".sh") and path.is_file() and name.parts[0] not in ("META", "OTA"):
+            found = WEAKENS.search(path.read_text(errors="replace"))
+            if found:
+                problems.append(f"{name}: weakens the phone: {found[0].strip()}")
+    return problems
+
+
+def bitmap_size(data, at):
+    """Read one of the policy's sets of numbers. Returns (how many are in it, where it ends)."""
+    unit, _, nodes = struct.unpack_from("<3I", data, at)
+    if unit != 64 or nodes > 4096:
+        raise ValueError("bad set")
+    at += 12
+    return sum(struct.unpack_from("<IQ", data, at + 12 * i)[1].bit_count() for i in range(nodes)), at + 12 * nodes
+
+
+def count_permissive(data):
+    """How many domains a compiled policy leaves unprotected. These sit right after its header."""
+    magic, size = struct.unpack_from("<2I", data)
+    version, = struct.unpack_from("<I", data, 16)
+    if magic != 0xF97CFF8C or data[8:8 + size] != b"SE Linux" or not 24 <= version <= 40:
+        raise ValueError("bad header")
+    return bitmap_size(data, bitmap_size(data, 32)[1])[0]
+
+
+def check_compiled_policy(top, kind):
+    """The phone loads the compiled policy, so the readable one alone proves nothing."""
+    problems = []
+    types = {p: set(re.findall(r"^\s*\(type ([^\s)]+)\)", p.read_text(), re.M)) for p in top.glob("*/etc/selinux/*.cil")}
+    everything = set().union(*types.values())
+    system = set().union(*(t for p, t in types.items() if p.relative_to(top).parts[0] == "SYSTEM"))
+    main = sorted(p for p in top.rglob("precompiled_sepolicy") if p.is_file())
+    recovery = top / "RECOVERY/RAMDISK/sepolicy"
+    if not main or not recovery.is_file():
+        problems.append("compiled SELinux policy is missing")
+    for path in [*main, *([recovery] if recovery.is_file() else [])]:
+        name, data = path.relative_to(top), path.read_bytes()
+        try:
+            permissive = count_permissive(data)
+        except (ValueError, struct.error):
+            problems.append(f"{name}: not a compiled SELinux policy")
+            continue
+        if permissive and kind == "user":
+            problems.append(f"{name}: {permissive} permissive rule{'s'[:permissive > 1]}")
+        # Recovery's policy is a smaller one. OnePlus's holds 88% of the system types.
+        need, allowed = (system, len(system) // 2) if path == recovery else (everything, 0)
+        absent = [t for t in need if t.encode() not in data]
+        if len(absent) > allowed:
+            problems.append(f"{name}: does not contain {len(absent)} of the types in the readable policy")
+    for path in main:
+        sums = sorted(path.parent.glob("precompiled_sepolicy.*.sha256"))
+        if not sums:
+            problems.append(f"{path.relative_to(top)}: has no record of what it was compiled from")
+        for record in sums:
+            part = record.name.split(".")[1]
+            source = top / part.split("_sepolicy")[0].replace("plat", "system").upper() / "etc/selinux" / f"{part}.sha256"
+            if not source.is_file() or source.read_text().split() != record.read_text().split():
+                problems.append(f"{record.relative_to(top)}: was compiled from other policy files")
+    return problems
+
+
+def check_selinux(top, kind="user"):
+    problems = check_compiled_policy(top, kind)
     policies = sorted(top.glob("*/**/*.cil"))
     if not policies:
         problems.append("no SELinux policy text found, so permissive rules cannot be ruled out")
@@ -58,10 +141,16 @@ def check_selinux(top):
         if path.name == "userdebug_plat_sepolicy.cil":
             problems.append(f"{path.relative_to(top)}: debug policy present")
         for name in re.findall(r"^\s*\(typepermissive (\S+?)\)", path.read_text(), re.M):
-            problems.append(f"{path.relative_to(top)}: {name} is permissive")
+            if kind == "user" or name not in USERDEBUG_PERMISSIVE:
+                problems.append(f"{path.relative_to(top)}: {name} is permissive")
     for path in [*top.glob("*/cmdline"), *top.glob("*/vendor_cmdline"), *top.glob("*/vendor_bootconfig"), top / "META/misc_info.txt"]:
-        if path.is_file() and re.search(r"selinux\s*=\s*[\"']?(permissive|0)", path.read_text(errors="replace")):
+        if path.is_file() and check_boot.turns_selinux_off(path.read_bytes()):
             problems.append(f"{path.relative_to(top)}: turns SELinux off")
+    for path in sorted(top.rglob("*mac_permissions.xml")):
+        for der in re.findall(r'signature="([0-9a-fA-F]+)"', path.read_text()):
+            name = PUBLIC_KEYS["cert_sha256"].get(hashlib.sha256(bytes.fromhex(der)).hexdigest())
+            if name:
+                problems.append(f"{path.relative_to(top)}: gives rights to public test key {name}")
     return problems
 
 
@@ -72,16 +161,6 @@ def kernel_config(image):
     return zlib.decompressobj(31).decompress(image[start + 8:])
 
 
-def boot_kernel(path):
-    return boot_kernel_from(path.read_bytes())
-
-
-def boot_kernel_from(data):
-    if data[:8] != b"ANDROID!" or struct.unpack_from("<I", data, 40)[0] < 3:
-        raise ValueError("boot.img is not in the expected format")
-    return data[4096:4096 + struct.unpack_from("<I", data, 8)[0]]
-
-
 def check_kernel(image, va_bits):
     problems = [f"kernel contains {m.decode()}" for m in ROOT_MARKS if m in image]
     config = kernel_config(image)
@@ -89,7 +168,9 @@ def check_kernel(image, va_bits):
         return problems + ["kernel does not include its settings"]
     problems += [f"kernel setting {m[0].decode()}" for m in ROOT_CONFIG.finditer(config)]
     lines = set(config.decode().splitlines())
-    for wanted in (f"CONFIG_ARM64_VA_BITS={va_bits}", "CONFIG_ARM64_4K_PAGES=y", "CONFIG_SECURITY_SELINUX=y",
+    if any(check_boot.turns_selinux_off(x.encode()) for x in lines if x.startswith("CONFIG_CMDLINE=")):
+        problems.append("the kernel's built-in command line turns SELinux off")
+    for wanted in (*([f"CONFIG_ARM64_VA_BITS={va_bits}"] if va_bits else []), "CONFIG_ARM64_4K_PAGES=y", "CONFIG_SECURITY_SELINUX=y",
                    "CONFIG_MODVERSIONS=y"):
         if wanted not in lines:
             problems.append(f"kernel lacks {wanted}")
@@ -111,8 +192,26 @@ def chunks(data):
         i += 4 + size
 
 
+def old_certificates(path):
+    """SHA-256 of the certificates in the oldest kind of signature, which is a file inside META-INF."""
+    found = set()
+    with zipfile.ZipFile(path) as z:
+        for name in z.namelist():
+            if re.fullmatch(r"META-INF/[^/]+\.(RSA|DSA|EC)", name, re.I):
+                text = subprocess.run(["openssl", "pkcs7", "-inform", "DER", "-print_certs"], input=z.read(name), capture_output=True).stdout
+                blocks = re.findall(rb"-----BEGIN CERTIFICATE-----(.*?)-----END", text, re.S)
+                if not blocks:
+                    raise ValueError(f"cannot read {name}")
+                found |= {hashlib.sha256(base64.b64decode(b)).hexdigest() for b in blocks}
+    return found
+
+
 def app_certificates(path):
-    """SHA-256 of every signing certificate in an APK or APEX, from its v2/v3 signature block."""
+    """SHA-256 of every signing certificate in an APK or APEX, whatever kind of signature it uses."""
+    return block_certificates(path) | old_certificates(path)
+
+
+def block_certificates(path):
     with path.open("rb") as f:
         size = f.seek(0, 2)
         f.seek(max(0, size - 65557))
@@ -193,20 +292,25 @@ def check_signatures(top, keys, avbtool):
         file_name = path.name.replace(".capex", ".apex")
         try:
             certs = app_certificates(path)
-        except (ValueError, struct.error, StopIteration) as error:
+        except (ValueError, struct.error, StopIteration, zipfile.BadZipFile) as error:
             problems.append(f"{name}: unreadable signature: {error}")
             continue
         tests = certs & PUBLIC_KEYS["cert_sha256"].keys()
         if tests:
             problems.append(f"{name}: signed with public test key {PUBLIC_KEYS['cert_sha256'][min(tests)]}")
         elif file_name in skip:
-            others.append(f"{name} {' '.join(sorted(certs)) or 'older signature type'}")
-            continue
+            if not certs:
+                problems.append(f"{name}: has no signature")
+            others.append(f"{name} {' '.join(sorted(certs))}")
         elif not certs or not certs <= ours:
             problems.append(f"{name}: not signed by us")
         if path.suffix in (".apex", ".capex"):
             key = apex_payload_key(path, avbtool)
-            if key != our_avb:
+            if key in PUBLIC_KEYS["avb_sha1"]:
+                problems.append(f"{name}: contents are signed with public test key {PUBLIC_KEYS['avb_sha1'][key]}")
+            elif not key:
+                problems.append(f"{name}: contents have no readable signature")
+            elif key != our_avb and file_name not in skip:
                 problems.append(f"{name}: contents are not signed by us")
     return problems, others
 
@@ -217,6 +321,8 @@ def check_ota_certs(top, keys):
     stores = sorted(top.rglob("otacerts.zip"))
     if not any("SYSTEM" in p.parts for p in stores):
         problems.append("system has no update certificate")
+    if not any("RECOVERY" in p.parts for p in stores):
+        problems.append("recovery has no update certificate")
     for path in stores:
         with zipfile.ZipFile(path) as z, tempfile.TemporaryDirectory() as tmp:
             found = {cert_sha256(z.extract(n, tmp)) for n in z.namelist()}
@@ -225,16 +331,23 @@ def check_ota_certs(top, keys):
     return problems
 
 
-def check(top, keys, avbtool, va_bits=48):
+def check(top, keys, avbtool, va_bits=48, kind="user"):
+    """kind is "userdebug" only for the LineageOS hardware test. Our own build is always "user"."""
     top, keys = pathlib.Path(top), pathlib.Path(keys)
-    problems = check_build(top) + check_selinux(top) + check_root(top) + check_ota_certs(top, keys)
-    problems += check_kernel(boot_kernel(top / "IMAGES/boot.img"), va_bits)
+    problems = check_build(top, kind) + check_debugging(top) + check_selinux(top, kind) + check_root(top) + check_ota_certs(top, keys)
+    try:
+        problems += check_kernel(check_boot.read_kernel(top / "IMAGES/boot.img"), va_bits)
+    except (OSError, ValueError, struct.error) as error:
+        problems.append(f"cannot read the kernel: {error}")
+    # The update runs this program from odm before it switches slot. check_ota.py checks that the step is required.
+    if not (top / "ODM/bin/xbl_config_arb_check").is_file():
+        problems.append("ODM/bin/xbl_config_arb_check is missing")
     signature_problems, others = check_signatures(top, keys, avbtool)
     return problems + signature_problems, others
 
 
 if __name__ == "__main__":
-    found, others = check(*sys.argv[1:])
+    found, others = check(*sys.argv[1:4])
     print("\n".join(["Signed by their own maker, review this list:", *others]))
     if found:
         sys.exit("\n".join(found))

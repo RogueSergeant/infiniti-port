@@ -1,4 +1,5 @@
 import os
+import re
 import subprocess
 
 import pytest
@@ -83,6 +84,8 @@ def setup(tmp_path, *args, exists=False, container=False):
 def test_container_is_created_without_touching_the_host(tmp_path):
     result, log = setup(tmp_path, "work")
     assert result.returncode == 0, result.stderr
+    assert "podman run --rm localhost/infiniti-build cat /etc/infiniti-packages.txt" in log
+    assert (tmp_path / "work/container-packages.txt").exists()
     assert "podman build" in log and f"--home {(tmp_path / 'work').resolve()}/home" in log
     assert "sudo" not in log and "rpm-ostree" not in log and "--root" not in log
 
@@ -100,3 +103,13 @@ def test_not_from_inside_a_container(tmp_path):
 def test_removal(tmp_path):
     result, log = setup(tmp_path, "--remove")
     assert result.returncode == 0 and "distrobox rm" in log and "podman rmi" in log
+
+
+def test_container_starts_from_one_exact_image():
+    text = (rf.ROOT / "scripts/Containerfile").read_text()
+    assert re.search(r"^FROM docker.io/library/ubuntu@sha256:[0-9a-f]{64}$", text, re.M) and text.count("FROM ") == 1
+
+
+def test_guides_never_put_the_keys_in_the_container_home():
+    for path in (rf.ROOT / "docs").glob("*.md"):
+        assert not re.search(r"~/\S*keys", path.read_text()), path

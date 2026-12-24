@@ -105,7 +105,7 @@ def check_whole_file(package, cert):
     return ["package signature is not from our release key"] if failed else []
 
 
-def check_metadata(z, cert):
+def check_metadata(z, cert, kind):
     problems = []
     names = z.namelist()
     if len(set(names)) != len(names):
@@ -118,7 +118,8 @@ def check_metadata(z, cert):
     devices = set(re.split(r"[|,]", meta.get("pre-device", "")))
     if not devices <= DEVICE_NAMES:
         problems.append(f"built for {meta.get('pre-device') or 'an unnamed device'}")
-    if ":user/release-keys" not in meta.get("post-build", ""):
+    # LineageOS gives its userdebug builds OnePlus's "user" name, so for those either is right.
+    if not any(f":{k}/release-keys" in meta.get("post-build", "") for k in {"user", kind}):
         problems.append(f"not a user/release-keys build: {meta.get('post-build')}")
     for bad in ("ota-wipe", "ota-downgrade", "pre-build", "pre-build-incremental", "spl-downgrade"):
         if bad in meta:
@@ -173,6 +174,11 @@ def image_problems(part, images):
     return []
 
 
+def runs_rollback_check(part):
+    """The update must stop if this program, run from the new odm, finds older firmware in the other slot."""
+    return part.get(2, [0])[-1] == 1 and part.get(3, [b""])[-1] == b"bin/xbl_config_arb_check" and part.get(9, [0])[-1] == 0
+
+
 def check_partitions(manifest, images):
     problems, names = [], []
     for item in manifest.get(13, []):
@@ -182,6 +188,8 @@ def check_partitions(manifest, images):
         if 6 in part:
             problems.append(f"{name}: is an incremental update")
         problems += image_problems(part, images)
+        if name == "odm" and not runs_rollback_check(part):
+            problems.append("odm: does not run the anti-rollback check, or lets the update carry on without it")
     extra = sorted(set(names) - set(BASELINE["our_partitions"]))
     missing = sorted(set(BASELINE["our_partitions"]) - set(names))
     if extra:
@@ -205,12 +213,12 @@ def check_stock(payload, images):
     return [p for item in manifest[13] for p in image_problems(fields(item), images)], len(manifest[13])
 
 
-def check(package, images, cert):
+def check(package, images, cert, kind="user"):
     package, cert = pathlib.Path(package), pathlib.Path(cert)
     problems = check_whole_file(package, cert)
     try:
         with zipfile.ZipFile(package) as z:
-            problems += check_metadata(z, cert)
+            problems += check_metadata(z, cert, kind)
             props = dict(x.split("=", 1) for x in z.read("payload_properties.txt").decode().splitlines() if x)
             with z.open("payload.bin") as stream:
                 manifest, found = read_payload(stream, props, cert)
