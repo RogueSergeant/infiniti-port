@@ -1,0 +1,42 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: flawedworld <flawedworld@flawed.world>
+Date: Mon, 13 Dec 2021 21:59:12 +0000
+Subject: [PATCH] arm64: enable 48-bit address space
+
+maade: replace VA_BITS_39 as part of 6.12 port
+
+Signed-off-by: anupritaisno1 <www.anuprita804@gmail.com>
+Signed-off-by: randomhydrosol <randomhydrosol@glassrom.org>
+
+(cherry picked from GrapheneOS/kernel_common-6.12 commit 40acc8b8605918831ab4153a14cc5596580a1567)
+---
+ arch/arm64/configs/gki_defconfig        | 2 +-
+ arch/arm64/configs/microdroid_defconfig | 2 +-
+ 2 files changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/arch/arm64/configs/gki_defconfig b/arch/arm64/configs/gki_defconfig
+index c3579d09bcf2d6d1b98d591dedabe802ed0e1ce9..0c36fffc877f60a82b9320542cfebd8f73f645cf 100644
+--- a/arch/arm64/configs/gki_defconfig
++++ b/arch/arm64/configs/gki_defconfig
+@@ -60,7 +60,7 @@ CONFIG_ARCH_BRCMSTB=y
+ CONFIG_ARCH_HISI=y
+ CONFIG_ARCH_QCOM=y
+ CONFIG_ARCH_TEGRA=y
+-CONFIG_ARM64_VA_BITS_39=y
++CONFIG_ARM64_VA_BITS_48=y
+ CONFIG_SCHED_MC=y
+ CONFIG_NR_CPUS=32
+ CONFIG_PARAVIRT_TIME_ACCOUNTING=y
+diff --git a/arch/arm64/configs/microdroid_defconfig b/arch/arm64/configs/microdroid_defconfig
+index 5847bf5dbea4e26067c76c345606a4eba08ff681..5e0105ccf67d273b49f05598760fe3df52e2bfb7 100644
+--- a/arch/arm64/configs/microdroid_defconfig
++++ b/arch/arm64/configs/microdroid_defconfig
+@@ -27,7 +27,7 @@ CONFIG_BASE_SMALL=y
+ # CONFIG_IO_URING is not set
+ CONFIG_PROFILING=y
+ CONFIG_KEXEC_FILE=y
+-CONFIG_ARM64_VA_BITS_39=y
++CONFIG_ARM64_VA_BITS_48=y
+ CONFIG_SCHED_MC=y
+ CONFIG_NR_CPUS=32
+ CONFIG_PARAVIRT_TIME_ACCOUNTING=y

@@ -1,0 +1,99 @@
+name: kernel
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [kernel]
+    paths: ["kernel/**", "tests/test_kernel_*.py", ".github/workflows/kernel.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kernel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Fetch the pinned kernel
+        run: |
+          git init -q "$RUNNER_TEMP/common"
+          git -C "$RUNNER_TEMP/common" fetch -q --depth=1 https://android.googlesource.com/kernel/common "$(cat kernel/patches/base)"
+          git -C "$RUNNER_TEMP/common" checkout -q FETCH_HEAD
+      - name: Test the scripts
+        run: |
+          export KERNEL_TREE=$RUNNER_TEMP/common
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet --require-hashes --only-binary :all: -r kernel/requirements-test.txt
+          .venv/bin/python -m pytest -q tests/test_kernel_*.py
+      - name: Compare patches with GrapheneOS
+        run: python3 -I kernel/check_patches.py "$RUNNER_TEMP/originals"
+      - name: Compare flags and types with the GrapheneOS release
+        run: |
+          pin() { python3 -I -c 'import json, sys; print(json.load(open("kernel/sources.json"))["grapheneos_tag"][sys.argv[1]][sys.argv[2]])' "$@"; }
+          get() {
+            git init -q "$2"
+            git -C "$2" sparse-checkout set --no-cone "$3"
+            git -C "$2" remote add origin "$(pin "$1" url)"
+            git -C "$2" config remote.origin.promisor true
+            git -C "$2" fetch -q --depth=1 --filter=blob:none origin "$(pin "$1" commit)"
+            git -C "$2" checkout -q FETCH_HEAD
+          }
+          cd "$GITHUB_WORKSPACE"
+          get frameworks_base "$RUNNER_TEMP/base" /core/java/com/android/internal/os/SELinuxFlags.java
+          get sepolicy "$RUNNER_TEMP/sepolicy" '/*'
+          kernel/apply.sh "$RUNNER_TEMP/common" 01-flags 02-va48
+          python3 -I kernel/check_flags.py "$RUNNER_TEMP/common" "$RUNNER_TEMP/base/core/java/com/android/internal/os/SELinuxFlags.java" "$RUNNER_TEMP/sepolicy"
+
+  build:
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        stage: [A, B, C]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/local/share/boost
+          df -h /
+      - name: Install host packages
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy --no-install-recommends bc bison cpio flex kmod libdw-dev libelf-dev libssl-dev rsync zlib1g-dev zstd
+      - name: Fetch pinned sources and toolchain
+        run: |
+          python3 kernel/fetch.py "$RUNNER_TEMP/src"
+          df -h /
+      - name: Build
+        env:
+          STAGE: ${{ matrix.stage }}
+        run: |
+          set -o pipefail
+          mkdir -p results
+          kernel/build.sh "$STAGE" "$RUNNER_TEMP/src" "$RUNNER_TEMP/out" results 2>&1 | tee results/build.log
+          df -h /
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kernel-stage-${{ matrix.stage }}
+          path: |
+            results/config
+            results/Module.symvers
+            results/kernel.release
+            results/SHA256SUMS
+            results/missing_symbols.txt
+            results/build.log
+          if-no-files-found: error
+          retention-days: 30

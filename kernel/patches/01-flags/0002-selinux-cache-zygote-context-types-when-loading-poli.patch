@@ -1,0 +1,97 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Sun, 3 Sep 2023 17:33:23 +0300
+Subject: [PATCH] selinux: cache zygote context types when loading policy
+
+They are used by the next commit.
+maade: adapt to 6.6
+
+(cherry picked from GrapheneOS/kernel_common-6.12 commit 481a3f50abc071865c92233f1699fbccf96bdf1b)
+[infiniti-port: sel_write_load hunk placed by hand; the added lines are unchanged. See kernel/NOTES.md]
+---
+ security/selinux/include/security.h |  7 +++++++
+ security/selinux/selinuxfs.c        | 32 +++++++++++++++++++++++++++++
+ 2 files changed, 39 insertions(+)
+
+diff --git a/security/selinux/include/security.h b/security/selinux/include/security.h
+index e9da14382d882bb02ab5d4b09765ae0d890db216..85971f62f9079c6ee4f141a9656b50ff3654d6c1 100644
+--- a/security/selinux/include/security.h
++++ b/security/selinux/include/security.h
+@@ -89,6 +89,11 @@ extern int selinux_enabled_boot;
+ 
+ struct selinux_policy;
+ 
++struct context_types {
++	u32 webview_zygote;
++	u32 zygote;
++};
++
+ struct selinux_state {
+ #ifdef CONFIG_SECURITY_SELINUX_DEVELOP
+ 	bool enforcing;
+@@ -98,6 +103,8 @@ struct selinux_state {
+ 	bool android_netlink_route;
+ 	bool android_netlink_getneigh;
+ 
++	struct context_types types;
++
+ 	struct page *status_page;
+ 	struct mutex status_lock;
+ 
+diff --git a/security/selinux/selinuxfs.c b/security/selinux/selinuxfs.c
+index 73fb4be2258699ba0c6fc918cc8f076b13fbd01b..366918d04c59f9c4ac421e0d912a7decefc78a06 100644
+--- a/security/selinux/selinuxfs.c
++++ b/security/selinux/selinuxfs.c
+@@ -43,6 +43,8 @@
+ #include "objsec.h"
+ #include "conditional.h"
+ #include "ima.h"
++#include "ss/services.h"
++#include "ss/symtab.h"
+ 
+ enum sel_inos {
+ 	SEL_ROOT_INO = 2,
+@@ -568,6 +570,30 @@ static int sel_make_policy_nodes(struct selinux_fs_info *fsi,
+ 	return ret;
+ }
+ 
++static int resolve_context_type(struct selinux_load_state *lstate, const char *name, u32 *out_type)
++{
++	struct type_datum *typdatum = symtab_search(&lstate->policy->policydb.p_types, name);
++	if (!typdatum || typdatum->attribute) {
++		pr_err("SELinux: missing type_datum for %s\n", name);
++		return -EINVAL;
++	}
++	*out_type = typdatum->value;
++	return 0;
++}
++
++static int resolve_context_types(struct selinux_load_state *lstate, struct context_types *types) {
++	int rc;
++
++#define RESOLVE_TYPE(t) rc = resolve_context_type(lstate, #t, &types->t); if (rc) return rc
++
++	RESOLVE_TYPE(webview_zygote);
++	RESOLVE_TYPE(zygote);
++
++#undef RESOLVE_TYPE
++
++	return 0;
++}
++
+ static ssize_t sel_write_load(struct file *file, const char __user *buf,
+ 			      size_t count, loff_t *ppos)
+ 
+@@ -614,6 +640,12 @@ static ssize_t sel_write_load(struct file *file, const char __user *buf,
+ 		goto out;
+ 	}
+ 
++	length = resolve_context_types(&load_state, &selinux_state.types);
++	if (length) {
++		selinux_policy_cancel(&load_state);
++		goto out;
++	}
++
+ 	selinux_policy_commit(&load_state);
+ 	length = count;
+ 	audit_log(audit_context(), GFP_KERNEL, AUDIT_MAC_POLICY_LOAD,

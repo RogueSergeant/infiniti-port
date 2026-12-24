@@ -1,0 +1,12 @@
+0001-selinux-add-security_sid_to_context_type-function.patch
+0002-selinux-cache-zygote-context-types-when-loading-poli.patch
+0003-selinux-allow-zygote-to-set-flags-in-task_security_s.patch
+0004-selinux-add-function-for-auditing-tsec_flags-related.patch
+0005-selinux-support-restricting-dynamic-code-execution-v.patch
+0006-selinux-support-blocking-ptrace-access-via-tsec_flag.patch
+0007-selinux-allow-zygote_next-to-set-selinux_flags.patch
+0008-rename-selinux_flags-process-attribute-to-grapheneos.patch
+0009-add-OVERRIDE_PREV_SELINUX_CTX_TO_INIT-process-attrib.patch
+0010-add-DISABLE_HARDENED_MALLOC-process-attribute-flag.patch
+0011-selinux-walk-real-parents-when-auditing-process-rest.patch
+0012-selinux-check-cached-types-before-changing-any-live-.patch

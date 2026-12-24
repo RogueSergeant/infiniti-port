@@ -1,0 +1,237 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Thu, 31 Aug 2023 17:14:25 +0300
+Subject: [PATCH] selinux: support restricting dynamic code execution via
+ tsec_flags
+
+maade: adapt to 6.6
+
+(cherry picked from GrapheneOS/kernel_common-6.12 commit ac12ea9d9eee75e0629b9eb60260cdf225d6c785)
+---
+ security/selinux/hooks.c            | 94 ++++++++++++++++++++++++++++-
+ security/selinux/include/objsec.h   | 24 +++++++-
+ security/selinux/include/security.h |  5 ++
+ security/selinux/selinuxfs.c        |  5 ++
+ 4 files changed, 126 insertions(+), 2 deletions(-)
+
+diff --git a/security/selinux/hooks.c b/security/selinux/hooks.c
+index 09711b9a17affd7e85e78a4f64ebfbc8b030973c..4c6a276d9730063c33f972ea7b60cb7b5ca30dfa 100644
+--- a/security/selinux/hooks.c
++++ b/security/selinux/hooks.c
+@@ -1723,6 +1723,66 @@ static int cred_has_capability(const struct cred *cred,
+ 	return rc;
+ }
+ 
++static int selinux_inode_check_tsec_flags(
++	const struct cred *cred, struct inode_security_struct *isec,
++	u32 perms, struct common_audit_data *adp)
++{
++	int rc;
++	struct selinux_state *s = &selinux_state;
++	u32 inode_type;
++	u64 flags = cred_tsec_flags(cred);
++	u64 denied_flags = 0;
++	char *flag_str = NULL;
++
++	if (perms & FILE__EXECMOD) {
++		if (flags & TSEC_FLAG_DENY_EXECMOD) {
++			audit_log_tsec_flag_denial(TSEC_FLAG_DENY_EXECMOD, adp);
++			return -EACCES;
++		}
++	}
++
++	if (perms & FILE__EXECUTE) {
++		if (!(flags & TSEC_ALL_DENY_EXECUTE_FLAGS)) {
++			// none of the DENY_EXEC_* flags are set
++			return 0;
++		}
++		rc = security_sid_to_context_type(isec->sid, &inode_type);
++
++		if (rc) {
++			pr_warn("unknown type for sid %i, inode %lu\n", isec->sid, isec->inode->i_ino);
++			// This function is called only if the regular SELinux check returned "allowed". If SELinux is configured
++			// to deny this inode operation on inodes with unknown contexts, it would already be denied and this code
++			// would not be reached.
++			return 0;
++		}
++
++#define DENY_FLAG(s) denied_flags = s; flag_str = #s
++
++		if (inode_type == s->types.appdomain_tmpfs) {
++			DENY_FLAG(TSEC_FLAG_DENY_EXECUTE_APPDOMAIN_TMPFS);
++		} else if (inode_type == s->types.app_data_file) {
++			DENY_FLAG(TSEC_FLAG_DENY_EXECUTE_APP_DATA_FILE);
++		} else if (inode_type == s->types.ashmem_device) {
++			DENY_FLAG(TSEC_FLAG_DENY_EXECUTE_ASHMEM_DEVICE);
++		} else if (inode_type == s->types.ashmem_libcutils_device) {
++			DENY_FLAG(TSEC_FLAG_DENY_EXECUTE_ASHMEM_LIBCUTILS_DEVICE);
++		} else if (inode_type == s->types.privapp_data_file) {
++			DENY_FLAG(TSEC_FLAG_DENY_EXECUTE_PRIVAPP_DATA_FILE);
++		} else {
++			return 0;
++		}
++
++#undef DENY_FLAG
++
++		if (flags & denied_flags) {
++			audit_log_tsec_flag_denial_inner(flag_str, adp);
++			return -EACCES;
++		}
++	}
++
++	return 0;
++}
++
+ /* Check whether a task has a particular permission to an inode.
+    The 'adp' parameter is optional and allows other audit
+    data to be passed (e.g. the dentry). */
+@@ -1733,6 +1793,7 @@ static int inode_has_perm(const struct cred *cred,
+ {
+ 	struct inode_security_struct *isec;
+ 	u32 sid;
++	int rc;
+ 
+ 	if (unlikely(IS_PRIVATE(inode)))
+ 		return 0;
+@@ -1740,7 +1801,12 @@ static int inode_has_perm(const struct cred *cred,
+ 	sid = cred_sid(cred);
+ 	isec = selinux_inode(inode);
+ 
+-	return avc_has_perm(sid, isec->sid, isec->sclass, perms, adp);
++	rc = avc_has_perm(sid, isec->sid, isec->sclass, perms, adp);
++
++	if (!rc) {
++		rc = selinux_inode_check_tsec_flags(cred, isec, perms, adp);
++	}
++	return rc;
+ }
+ 
+ /* Same as inode_has_perm, but pass explicit audit data containing
+@@ -2363,6 +2429,7 @@ static int selinux_bprm_creds_for_exec(struct linux_binprm *bprm)
+ 	struct common_audit_data ad;
+ 	struct inode *inode = file_inode(bprm->file);
+ 	int rc;
++	u32 inode_context_type;
+ 
+ 	/* SELinux context only depends on initial program or script and not
+ 	 * the script interpreter */
+@@ -2431,6 +2498,17 @@ static int selinux_bprm_creds_for_exec(struct linux_binprm *bprm)
+ 				  FILE__EXECUTE_NO_TRANS, &ad);
+ 		if (rc)
+ 			return rc;
++
++		if (old_tsec->flags & TSEC_FLAG_DENY_EXECUTE_NO_TRANS_APP_DATA_FILE) {
++			rc = security_sid_to_context_type(isec->sid, &inode_context_type);
++			if (rc)
++				return rc;
++
++			if (inode_context_type == selinux_state.types.app_data_file) {
++				audit_log_tsec_flag_denial(TSEC_FLAG_DENY_EXECUTE_NO_TRANS_APP_DATA_FILE, &ad);
++				return -EACCES;
++			}
++		}
+ 	} else {
+ 		/* Check permissions for the transition. */
+ 		rc = avc_has_perm(old_tsec->sid, new_tsec->sid,
+@@ -3172,6 +3250,7 @@ static noinline int audit_inode_permission(struct inode *inode,
+ 
+ static int selinux_inode_permission(struct inode *inode, int mask)
+ {
++	const struct cred *cred = current_cred();
+ 	u32 perms;
+ 	bool from_access;
+ 	bool no_block = mask & MAY_NOT_BLOCK;
+@@ -3199,6 +3278,11 @@ static int selinux_inode_permission(struct inode *inode, int mask)
+ 
+ 	rc = avc_has_perm_noaudit(sid, isec->sid, isec->sclass, perms, 0,
+ 				  &avd);
++
++	if (!rc) {
++		rc = selinux_inode_check_tsec_flags(cred, isec, perms, NULL);
++	}
++
+ 	audited = avc_audit_required(perms, &avd, rc,
+ 				     from_access ? FILE__AUDIT_ACCESS : 0,
+ 				     &denied);
+@@ -3867,6 +3951,14 @@ static int file_map_prot_check(struct file *file, unsigned long prot, int shared
+ 		 */
+ 		rc = avc_has_perm(sid, sid, SECCLASS_PROCESS,
+ 				  PROCESS__EXECMEM, NULL);
++
++		if (!rc) {
++			if (cred_tsec_flags(cred) & TSEC_FLAG_DENY_EXECMEM) {
++				audit_log_tsec_flag_denial(TSEC_FLAG_DENY_EXECMEM, NULL);
++				rc = -EACCES;
++			}
++		}
++
+ 		if (rc)
+ 			goto error;
+ 	}
+diff --git a/security/selinux/include/objsec.h b/security/selinux/include/objsec.h
+index c1bd0cf8afc53c6abc9c747d4873471f3ac2afcc..bc47b14f4507cd626d875a713f0bc01ebff70075 100644
+--- a/security/selinux/include/objsec.h
++++ b/security/selinux/include/objsec.h
+@@ -39,7 +39,29 @@ struct task_security_struct {
+ 	u64 flags;
+ } __randomize_layout;
+ 
+-#define TSEC_ALL_FLAGS (0)
++#define TSEC_FLAG_DENY_EXECMEM (1 << 0)
++#define TSEC_FLAG_DENY_EXECMOD (1 << 1)
++#define TSEC_FLAG_DENY_EXECUTE_APPDOMAIN_TMPFS (1 << 2)
++#define TSEC_FLAG_DENY_EXECUTE_APP_DATA_FILE (1 << 3)
++#define TSEC_FLAG_DENY_EXECUTE_NO_TRANS_APP_DATA_FILE (1 << 4)
++#define TSEC_FLAG_DENY_EXECUTE_ASHMEM_DEVICE (1 << 5)
++#define TSEC_FLAG_DENY_EXECUTE_ASHMEM_LIBCUTILS_DEVICE (1 << 6)
++#define TSEC_FLAG_DENY_EXECUTE_PRIVAPP_DATA_FILE (1 << 7)
++
++#define TSEC_ALL_DENY_EXECUTE_FLAGS (\
++	TSEC_FLAG_DENY_EXECUTE_APPDOMAIN_TMPFS | \
++	TSEC_FLAG_DENY_EXECUTE_APP_DATA_FILE | \
++	TSEC_FLAG_DENY_EXECUTE_NO_TRANS_APP_DATA_FILE | \
++	TSEC_FLAG_DENY_EXECUTE_ASHMEM_DEVICE | \
++	TSEC_FLAG_DENY_EXECUTE_ASHMEM_LIBCUTILS_DEVICE | \
++	TSEC_FLAG_DENY_EXECUTE_PRIVAPP_DATA_FILE | \
++0)
++
++#define TSEC_ALL_FLAGS (\
++	TSEC_FLAG_DENY_EXECMEM | \
++	TSEC_FLAG_DENY_EXECMOD | \
++	TSEC_ALL_DENY_EXECUTE_FLAGS | \
++0)
+ 
+ enum label_initialized {
+ 	LABEL_INVALID, /* invalid or not initialized */
+diff --git a/security/selinux/include/security.h b/security/selinux/include/security.h
+index 85971f62f9079c6ee4f141a9656b50ff3654d6c1..3fc5741f3c8d7072593cfec90bcebe26c6bdcda8 100644
+--- a/security/selinux/include/security.h
++++ b/security/selinux/include/security.h
+@@ -90,6 +90,11 @@ extern int selinux_enabled_boot;
+ struct selinux_policy;
+ 
+ struct context_types {
++	u32 app_data_file;
++	u32 appdomain_tmpfs;
++	u32 ashmem_device;
++	u32 ashmem_libcutils_device;
++	u32 privapp_data_file;
+ 	u32 webview_zygote;
+ 	u32 zygote;
+ };
+diff --git a/security/selinux/selinuxfs.c b/security/selinux/selinuxfs.c
+index 366918d04c59f9c4ac421e0d912a7decefc78a06..74bd87ac9d0b8d02b14f2060cf1ae5a1e041a1c7 100644
+--- a/security/selinux/selinuxfs.c
++++ b/security/selinux/selinuxfs.c
+@@ -586,6 +586,11 @@ static int resolve_context_types(struct selinux_load_state *lstate, struct conte
+ 
+ #define RESOLVE_TYPE(t) rc = resolve_context_type(lstate, #t, &types->t); if (rc) return rc
+ 
++	RESOLVE_TYPE(app_data_file);
++	RESOLVE_TYPE(appdomain_tmpfs);
++	RESOLVE_TYPE(ashmem_device);
++	RESOLVE_TYPE(ashmem_libcutils_device);
++	RESOLVE_TYPE(privapp_data_file);
+ 	RESOLVE_TYPE(webview_zygote);
+ 	RESOLVE_TYPE(zygote);
+ 

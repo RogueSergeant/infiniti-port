@@ -1,0 +1,121 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Sun, 19 Jul 2026 17:53:34 +0000
+Subject: [PATCH] rename selinux_flags process attribute to grapheneos_flags
+
+(cherry picked from GrapheneOS/kernel_common-6.12 commit bd9d36365d957e5d37152019da7b43cb195e5b8d)
+---
+ fs/proc/base.c           |  2 +-
+ include/uapi/linux/lsm.h |  2 +-
+ security/lsm_syscalls.c  |  4 ++--
+ security/selinux/hooks.c | 14 +++++++-------
+ 4 files changed, 11 insertions(+), 11 deletions(-)
+
+diff --git a/fs/proc/base.c b/fs/proc/base.c
+index f73554cd202e20092af2576d223751df2134d0d9..f90dd4e47a73faf3a5ce1fef9f9fd39e11b2a805 100644
+--- a/fs/proc/base.c
++++ b/fs/proc/base.c
+@@ -2927,7 +2927,7 @@ LSM_DIR_OPS(apparmor);
+ 
+ static const struct pid_entry attr_dir_stuff[] = {
+ 	ATTR(LSM_ID_UNDEF, "current",	0666),
+-	ATTR(LSM_ID_UNDEF, "selinux_flags",		0666),
++	ATTR(LSM_ID_UNDEF, "grapheneos_flags",		0666),
+ 	ATTR(LSM_ID_UNDEF, "prev",		0444),
+ 	ATTR(LSM_ID_UNDEF, "exec",		0666),
+ 	ATTR(LSM_ID_UNDEF, "fscreate",	0666),
+diff --git a/include/uapi/linux/lsm.h b/include/uapi/linux/lsm.h
+index 937d7e9296b18f69c6ab5fd0cb25f8dfd6885c68..b3af4aac51e2d10385b876f18a67e2758f38124c 100644
+--- a/include/uapi/linux/lsm.h
++++ b/include/uapi/linux/lsm.h
+@@ -83,7 +83,7 @@ struct lsm_ctx {
+ #define LSM_ATTR_KEYCREATE	103
+ #define LSM_ATTR_PREV		104
+ #define LSM_ATTR_SOCKCREATE	105
+-#define LSM_ATTR_SELINUX_FLAGS 106
++#define LSM_ATTR_GRAPHENEOS_FLAGS 106
+ 
+ /*
+  * LSM_FLAG_XXX definitions identify special handling instructions
+diff --git a/security/lsm_syscalls.c b/security/lsm_syscalls.c
+index 98076ea301b1ee83e5be15c28c7b3df65657e312..d40213c1d909e54329f04fa962a6f70875b95a1b 100644
+--- a/security/lsm_syscalls.c
++++ b/security/lsm_syscalls.c
+@@ -38,8 +38,8 @@ u64 lsm_name_to_attr(const char *name)
+ 		return LSM_ATTR_PREV;
+ 	if (!strcmp(name, "sockcreate"))
+ 		return LSM_ATTR_SOCKCREATE;
+-	if (!strcmp(name, "selinux_flags"))
+-		return LSM_ATTR_SELINUX_FLAGS;
++	if (!strcmp(name, "grapheneos_flags"))
++		return LSM_ATTR_GRAPHENEOS_FLAGS;
+ 	return LSM_ATTR_UNDEF;
+ }
+ 
+diff --git a/security/selinux/hooks.c b/security/selinux/hooks.c
+index 4f00d37ef69955fb3051e8d2914f680c1357fb4a..efceaf81d83d14e498655afada936faffc270396 100644
+--- a/security/selinux/hooks.c
++++ b/security/selinux/hooks.c
+@@ -6578,7 +6578,7 @@ static int selinux_lsm_getattr(unsigned int attr, struct task_struct *p,
+ 	case LSM_ATTR_SOCKCREATE:
+ 		sid = tsec->sockcreate_sid;
+ 		break;
+-	case LSM_ATTR_SELINUX_FLAGS:
++	case LSM_ATTR_GRAPHENEOS_FLAGS:
+ 		flags = tsec->flags;
+ 		break;
+ 	default:
+@@ -6587,7 +6587,7 @@ static int selinux_lsm_getattr(unsigned int attr, struct task_struct *p,
+ 	}
+ 	rcu_read_unlock();
+ 
+-	if (attr == LSM_ATTR_SELINUX_FLAGS) {
++	if (attr == LSM_ATTR_GRAPHENEOS_FLAGS) {
+ 		size_t len = 16 + 1;
+ 		// freed by the caller
+ 		char *buf = kzalloc(len, GFP_KERNEL);
+@@ -6644,7 +6644,7 @@ static int selinux_lsm_setattr(u64 attr, void *value, size_t size)
+ 				     PROCESS__SETSOCKCREATE, NULL);
+ 		break;
+ 	case LSM_ATTR_CURRENT:
+-	case LSM_ATTR_SELINUX_FLAGS:
++	case LSM_ATTR_GRAPHENEOS_FLAGS:
+ 		error = avc_has_perm(mysid, mysid, SECCLASS_PROCESS,
+ 				     PROCESS__SETCURRENT, NULL);
+ 		break;
+@@ -6656,7 +6656,7 @@ static int selinux_lsm_setattr(u64 attr, void *value, size_t size)
+ 		return error;
+ 
+ 	/* Obtain a SID for the context, if one was specified. */
+-	if (size && str[0] && str[0] != '\n' && attr != LSM_ATTR_SELINUX_FLAGS) {
++	if (size && str[0] && str[0] != '\n' && attr != LSM_ATTR_GRAPHENEOS_FLAGS) {
+ 		if (str[size-1] == '\n') {
+ 			str[size-1] = 0;
+ 			size--;
+@@ -6747,7 +6747,7 @@ static int selinux_lsm_setattr(u64 attr, void *value, size_t size)
+ 		}
+ 
+ 		tsec->sid = sid;
+-	} else if (attr == LSM_ATTR_SELINUX_FLAGS) {
++	} else if (attr == LSM_ATTR_GRAPHENEOS_FLAGS) {
+ 		error = security_sid_to_context_type(mysid, &context_type);
+ 		if (error) {
+ 			goto abort_change;
+@@ -6757,7 +6757,7 @@ static int selinux_lsm_setattr(u64 attr, void *value, size_t size)
+ 			context_type != selinux_state.types.zygote_next &&
+ 			context_type != selinux_state.types.webview_zygote
+ 		) {
+-			pr_err("selinux_flags: attempt to set from an unknown context, pid %i\n", current->pid);
++			pr_err("grapheneos_flags: attempt to set from an unknown context, pid %i\n", current->pid);
+ 			error = -EPERM;
+ 			goto abort_change;
+ 		}
+@@ -6773,7 +6773,7 @@ static int selinux_lsm_setattr(u64 attr, void *value, size_t size)
+ 		}
+ 
+ 		if ((flags & TSEC_ALL_FLAGS) != flags) {
+-			pr_warn("selinux_flags: unknown flags %llu\n", flags & ~TSEC_ALL_FLAGS);
++			pr_warn("grapheneos_flags: unknown flags %llu\n", flags & ~TSEC_ALL_FLAGS);
+ 			error = -EINVAL;
+ 			goto abort_change;
+ 		}

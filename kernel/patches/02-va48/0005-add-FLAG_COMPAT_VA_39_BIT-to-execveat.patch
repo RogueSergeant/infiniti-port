@@ -1,0 +1,161 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Sat, 27 Aug 2022 13:40:34 +0300
+Subject: [PATCH] add FLAG_COMPAT_VA_39_BIT to execveat()
+
+(cherry picked from GrapheneOS/kernel_common-6.12 commit 903b0b79c009ed38d8ee9ada3801908585521fad)
+---
+ arch/arm64/include/asm/elf.h         | 14 ++++++++++++--
+ arch/arm64/include/asm/processor.h   |  9 +++++----
+ arch/arm64/include/asm/thread_info.h |  1 +
+ fs/binfmt_elf.c                      |  7 +++++++
+ fs/exec.c                            |  4 ++++
+ include/linux/binfmts.h              |  2 ++
+ mm/util.c                            |  4 ++++
+ 7 files changed, 35 insertions(+), 6 deletions(-)
+
+diff --git a/arch/arm64/include/asm/elf.h b/arch/arm64/include/asm/elf.h
+index 575a608be2606ebbb53488e363ba8a1b29890785..e10bf64b14cdd8d1c6f035afcc1f5e535bc82c7c 100644
+--- a/arch/arm64/include/asm/elf.h
++++ b/arch/arm64/include/asm/elf.h
+@@ -130,7 +130,11 @@
+ #ifdef CONFIG_ARM64_FORCE_52BIT
+ #define ELF_ET_DYN_BASE		(2 * TASK_SIZE_64 / 3)
+ #else
+-#define ELF_ET_DYN_BASE		(2 * DEFAULT_MAP_WINDOW_64 / 3)
++/*
++ * Originally used DEFAULT_MAP_WINDOW_64, switched to DEFAULT_MAP_WINDOW for compatibility with 39-bit mode.
++ * Will return the value of DEFAULT_MAP_WINDOW_64 if compat_va_39_bit is not enabled.
++ */
++#define ELF_ET_DYN_BASE		(2 * DEFAULT_MAP_WINDOW / 3)
+ #endif /* CONFIG_ARM64_FORCE_52BIT */
+ 
+ #ifndef __ASSEMBLY__
+@@ -186,11 +190,17 @@ struct linux_binprm;
+ extern int arch_setup_additional_pages(struct linux_binprm *bprm,
+ 				       int uses_interp);
+ 
++// same as mmap_rnd_bits when VA_BITS == 39
++#define MMAP_RND_BITS_39_BIT 24
++
+ /* 1GB of VA */
+ #ifdef CONFIG_COMPAT
+ #define STACK_RND_MASK			(test_thread_flag(TIF_32BIT) ? \
+ 						((1UL << mmap_rnd_compat_bits) - 1) >> (PAGE_SHIFT - 12) : \
+-						((1UL << mmap_rnd_bits) - 1) >> (PAGE_SHIFT - 12))
++							(test_thread_flag(TIF_39BIT) ? \
++							((1UL << MMAP_RND_BITS_39_BIT) - 1) >> (PAGE_SHIFT - 12) : \
++							((1UL << mmap_rnd_bits) - 1) >> (PAGE_SHIFT - 12)))
++
+ #else
+ #define STACK_RND_MASK			(((1UL << mmap_rnd_bits) - 1) >> (PAGE_SHIFT - 12))
+ #endif
+diff --git a/arch/arm64/include/asm/processor.h b/arch/arm64/include/asm/processor.h
+index 7ff478e7967bc08026b878e49a79233405e919cf..776a73720d08d1edce71d38c32a882adad8e781c 100644
+--- a/arch/arm64/include/asm/processor.h
++++ b/arch/arm64/include/asm/processor.h
+@@ -53,6 +53,7 @@
+ 
+ #define DEFAULT_MAP_WINDOW_64	(UL(1) << VA_BITS_MIN)
+ #define TASK_SIZE_64		(UL(1) << vabits_actual)
++#define TASK_SIZE_39		(UL(1) << 39)
+ #define TASK_SIZE_MAX		(UL(1) << VA_BITS)
+ 
+ #ifdef CONFIG_COMPAT
+@@ -66,11 +67,11 @@
+ #define TASK_SIZE_32		(UL(0x100000000) - PAGE_SIZE)
+ #endif /* CONFIG_ARM64_64K_PAGES */
+ #define TASK_SIZE		(test_thread_flag(TIF_32BIT) ? \
+-				TASK_SIZE_32 : TASK_SIZE_64)
++				TASK_SIZE_32 : (test_thread_flag(TIF_39BIT) ? TASK_SIZE_39 : TASK_SIZE_64))
+ #define TASK_SIZE_OF(tsk)	(test_tsk_thread_flag(tsk, TIF_32BIT) ? \
+-				TASK_SIZE_32 : TASK_SIZE_64)
++				TASK_SIZE_32 : (test_tsk_thread_flag(tsk, TIF_39BIT) ? TASK_SIZE_39 : TASK_SIZE_64))
+ #define DEFAULT_MAP_WINDOW	(test_thread_flag(TIF_32BIT) ? \
+-				TASK_SIZE_32 : DEFAULT_MAP_WINDOW_64)
++				TASK_SIZE_32 : (test_thread_flag(TIF_39BIT) ? TASK_SIZE_39 : DEFAULT_MAP_WINDOW_64))
+ #else
+ #define TASK_SIZE		TASK_SIZE_64
+ #define DEFAULT_MAP_WINDOW	DEFAULT_MAP_WINDOW_64
+@@ -87,7 +88,7 @@
+ #ifdef CONFIG_COMPAT
+ #define AARCH32_VECTORS_BASE	0xffff0000
+ #define STACK_TOP		(test_thread_flag(TIF_32BIT) ? \
+-				AARCH32_VECTORS_BASE : STACK_TOP_MAX)
++				AARCH32_VECTORS_BASE : (test_thread_flag(TIF_39BIT) ? TASK_SIZE_39 : STACK_TOP_MAX))
+ #else
+ #define STACK_TOP		STACK_TOP_MAX
+ #endif /* CONFIG_COMPAT */
+diff --git a/arch/arm64/include/asm/thread_info.h b/arch/arm64/include/asm/thread_info.h
+index 1114c1c3300a13105863664b083e1714048f7c86..2773266e28799b71d6fd975bde98ed4970808ac4 100644
+--- a/arch/arm64/include/asm/thread_info.h
++++ b/arch/arm64/include/asm/thread_info.h
+@@ -82,6 +82,7 @@ void arch_setup_new_exec(void);
+ #define TIF_SME_VL_INHERIT	28	/* Inherit SME vl_onexec across exec */
+ #define TIF_KERNEL_FPSTATE	29	/* Task is in a kernel mode FPSIMD section */
+ #define TIF_TSC_SIGSEGV		30	/* SIGSEGV on counter-timer access */
++#define TIF_39BIT		31	/* compat_va_39_bit mode */
+ 
+ #define _TIF_SIGPENDING		(1 << TIF_SIGPENDING)
+ #define _TIF_NEED_RESCHED	(1 << TIF_NEED_RESCHED)
+diff --git a/fs/binfmt_elf.c b/fs/binfmt_elf.c
+index 39b72f3c8d692f039c583a67d61355e6eec87bf4..caa8be08b4030d34e39c178e987f8f941926b177 100644
+--- a/fs/binfmt_elf.c
++++ b/fs/binfmt_elf.c
+@@ -998,6 +998,13 @@ static int load_elf_binary(struct linux_binprm *bprm)
+ 	/* Do this immediately, since STACK_TOP as used in setup_arg_pages
+ 	   may depend on the personality.  */
+ 	SET_PERSONALITY2(*elf_ex, &arch_state);
++
++#ifdef CONFIG_ARM64
++	if (bprm->compat_va_39_bit) {
++		set_thread_flag(TIF_39BIT);
++	}
++#endif
++
+ 	if (elf_read_implies_exec(*elf_ex, executable_stack))
+ 		current->personality |= READ_IMPLIES_EXEC;
+ 
+diff --git a/fs/exec.c b/fs/exec.c
+index ade11d0831a4ba208a2b58ef6f051ff88fa86f86..5189e8e0f8fbab03c3cb4a780d114aefa6986af5 100644
+--- a/fs/exec.c
++++ b/fs/exec.c
+@@ -1978,6 +1978,10 @@ static int do_execveat_common(int fd, struct filename *filename,
+ 		goto out_ret;
+ 	}
+ 
++#define FLAG_COMPAT_VA_39_BIT (1 << 31)
++	bprm->compat_va_39_bit = flags & FLAG_COMPAT_VA_39_BIT;
++	flags &= ~FLAG_COMPAT_VA_39_BIT; // flag validation fails when it sees an unknown flag
++
+ 	retval = count(argv, MAX_ARG_STRINGS);
+ 	if (retval == 0)
+ 		pr_warn_once("process '%s' launched '%s' with NULL argv: empty string added\n",
+diff --git a/include/linux/binfmts.h b/include/linux/binfmts.h
+index 3305c849abd66a4ddfd8d7c83ea6ff4dee2b75ad..346d8e46150c6fbe31b1ee32fbcdf7849df6f818 100644
+--- a/include/linux/binfmts.h
++++ b/include/linux/binfmts.h
+@@ -51,6 +51,8 @@ struct linux_binprm {
+ 	struct cred *cred;	/* new credentials */
+ 	int unsafe;		/* how unsafe this exec is (mask of LSM_UNSAFE_*) */
+ 	unsigned int per_clear;	/* bits to clear in current->personality */
++	/* if non-zero, emulate VA_BITS == 39, needed for programs that break when VA_BITS > 39 */
++	int compat_va_39_bit;
+ 	int argc, envc;
+ 	const char *filename;	/* Name of binary as seen by procps */
+ 	const char *interp;	/* Name of the binary really executed. Most
+diff --git a/mm/util.c b/mm/util.c
+index e46aae75acd780def8263929b66f20173b0e7c25..1be8d4ef8fe0d2be50fabced576c02454068ad18 100644
+--- a/mm/util.c
++++ b/mm/util.c
+@@ -419,6 +419,10 @@ unsigned long arch_mmap_rnd(void)
+ #ifdef CONFIG_HAVE_ARCH_MMAP_RND_COMPAT_BITS
+ 	if (is_compat_task())
+ 		rnd = get_random_long() & ((1UL << mmap_rnd_compat_bits) - 1);
++#ifdef CONFIG_ARM64
++	else if (test_thread_flag(TIF_39BIT))
++		rnd = get_random_long() & ((1UL << MMAP_RND_BITS_39_BIT) - 1);
++#endif
+ 	else
+ #endif /* CONFIG_HAVE_ARCH_MMAP_RND_COMPAT_BITS */
+ 		rnd = get_random_long() & ((1UL << mmap_rnd_bits) - 1);

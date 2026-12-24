@@ -1,0 +1,64 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: flawedworld <flawedworld@flawed.world>
+Date: Mon, 13 Dec 2021 20:19:42 +0000
+Subject: [PATCH] use max mmap entropy by default to cover init
+
+(cherry picked from GrapheneOS/kernel_common-6.12 commit ef4d6fb8f3a4e5d74b7bf51d8cbaadcdd3c5487f)
+[infiniti-port: arm64 microdroid_defconfig line placed by hand. See kernel/NOTES.md]
+---
+ arch/arm64/configs/gki_defconfig        | 2 ++
+ arch/arm64/configs/microdroid_defconfig | 1 +
+ arch/x86/configs/gki_defconfig          | 2 ++
+ arch/x86/configs/microdroid_defconfig   | 1 +
+ 4 files changed, 6 insertions(+)
+
+diff --git a/arch/arm64/configs/gki_defconfig b/arch/arm64/configs/gki_defconfig
+index 64c52bcad93b86a44e0f4d9a785ead7c21916d41..c3579d09bcf2d6d1b98d591dedabe802ed0e1ce9 100644
+--- a/arch/arm64/configs/gki_defconfig
++++ b/arch/arm64/configs/gki_defconfig
+@@ -110,6 +110,8 @@ CONFIG_JUMP_LABEL=y
+ CONFIG_SHADOW_CALL_STACK=y
+ CONFIG_AUTOFDO_CLANG=y
+ CONFIG_CFI_CLANG=y
++CONFIG_ARCH_MMAP_RND_BITS=24
++CONFIG_ARCH_MMAP_RND_COMPAT_BITS=16
+ CONFIG_MODULES=y
+ CONFIG_MODULE_UNLOAD=y
+ CONFIG_MODVERSIONS=y
+diff --git a/arch/arm64/configs/microdroid_defconfig b/arch/arm64/configs/microdroid_defconfig
+index 61922eb98a7537f65791a17df1e014a368e5e08f..5847bf5dbea4e26067c76c345606a4eba08ff681 100644
+--- a/arch/arm64/configs/microdroid_defconfig
++++ b/arch/arm64/configs/microdroid_defconfig
+@@ -45,6 +45,7 @@ CONFIG_JUMP_LABEL=y
+ # CONFIG_SECCOMP is not set
+ CONFIG_SHADOW_CALL_STACK=y
+ CONFIG_CFI_CLANG=y
++CONFIG_ARCH_MMAP_RND_BITS=24
+ CONFIG_BLK_DEV_ZONED=y
+ CONFIG_BLK_INLINE_ENCRYPTION=y
+ CONFIG_BLK_INLINE_ENCRYPTION_FALLBACK=y
+diff --git a/arch/x86/configs/gki_defconfig b/arch/x86/configs/gki_defconfig
+index 1d3cb8f6564f7b2c290ccd35e202818594547457..09b71a26e06ff24e1d21694a827a9f84ce123e73 100644
+--- a/arch/x86/configs/gki_defconfig
++++ b/arch/x86/configs/gki_defconfig
+@@ -97,6 +97,8 @@ CONFIG_KPROBES=y
+ CONFIG_JUMP_LABEL=y
+ CONFIG_AUTOFDO_CLANG=y
+ CONFIG_CFI_CLANG=y
++CONFIG_ARCH_MMAP_RND_BITS=32
++CONFIG_ARCH_MMAP_RND_COMPAT_BITS=16
+ CONFIG_MODULES=y
+ CONFIG_MODULE_UNLOAD=y
+ CONFIG_MODVERSIONS=y
+diff --git a/arch/x86/configs/microdroid_defconfig b/arch/x86/configs/microdroid_defconfig
+index e48056cae563cb40903511416963080a41c9158f..ae0bfaf16ae7e0c63ef0ee011cdef7a8a3e5929a 100644
+--- a/arch/x86/configs/microdroid_defconfig
++++ b/arch/x86/configs/microdroid_defconfig
+@@ -46,6 +46,7 @@ CONFIG_CPU_FREQ_GOV_POWERSAVE=y
+ CONFIG_CPU_FREQ_GOV_CONSERVATIVE=y
+ CONFIG_JUMP_LABEL=y
+ # CONFIG_SECCOMP is not set
++CONFIG_ARCH_MMAP_RND_BITS=32
+ CONFIG_BLK_DEV_ZONED=y
+ CONFIG_BLK_INLINE_ENCRYPTION=y
+ CONFIG_BLK_INLINE_ENCRYPTION_FALLBACK=y
