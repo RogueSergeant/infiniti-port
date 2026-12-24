@@ -34,17 +34,25 @@ export KEY_PASSPHRASE
 mkdir -p "$(dirname "$keys")"
 part=$(mktemp -d "$keys.unfinished.XXXXXX")
 trap 'rm -rf "${part:?}"' EXIT
+kept="No keys were kept. Run this again"
+new_key() { openssl genrsa 4096 | openssl pkcs8 -topk8 -scrypt -passout env:KEY_PASSPHRASE "$@"; }
+step() {
+  local name=$1
+  shift
+  "$@" 2> "$part/errors" || { cat "$part/errors" >&2; echo "Making the $name key failed. $kept" >&2; exit 1; }
+}
 for name in "${names[@]}"; do
-  openssl genrsa 4096 2>/dev/null |
-    openssl pkcs8 -topk8 -scrypt -outform DER -passout env:KEY_PASSPHRASE -out "$part/$name.pk8"
-  openssl req -new -x509 -sha256 -days 10000 -subj "/CN=infiniti-port/" -keyform DER -key "$part/$name.pk8" \
+  step "$name" new_key -outform DER -out "$part/$name.pk8"
+  step "$name" openssl req -new -x509 -sha256 -days 10000 -subj "/CN=infiniti-port/" -keyform DER -key "$part/$name.pk8" \
     -passin env:KEY_PASSPHRASE -out "$part/$name.x509.pem"
 done
-openssl genrsa 4096 2>/dev/null | openssl pkcs8 -topk8 -scrypt -passout env:KEY_PASSPHRASE -out "$part/avb.pem"
-openssl pkey -in "$part/avb.pem" -passin env:KEY_PASSPHRASE -pubout -out "$part/avb_public.pem"
-python3 "$avbtool" extract_public_key --key "$part/avb_public.pem" --output "$part/avb_pkmd.bin"
+step avb new_key -out "$part/avb.pem"
+step avb openssl pkey -in "$part/avb.pem" -passin env:KEY_PASSPHRASE -pubout -out "$part/avb_public.pem"
+step avb python3 "$avbtool" extract_public_key --key "$part/avb_public.pem" --output "$part/avb_pkmd.bin"
+rm "$part/errors"
 sums=$(cd "$part" && openssl dgst -sha256 -r ./*)
 echo "$sums" > "$part/SHA256SUMS"
+bash "$here/check_keys.sh" "$part" > /dev/null || { echo "The new keys do not work. $kept" >&2; exit 1; }
 mv "$part" "$keys"
 trap - EXIT
 echo "Keys are in $keys. Make two offline copies now, then run check_keys.sh on each copy."

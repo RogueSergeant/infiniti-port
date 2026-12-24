@@ -20,12 +20,26 @@ openssl pkcs8 -topk8 -in /keys/avb.pem -passin env:KEY_PASSPHRASE -nocrypt -out 
 unset KEY_PASSPHRASE
 openssl pkcs8 -inform DER -nocrypt -in "$open/releasekey.pk8" -out "$open/releasekey.pem"
 
+# search FOLDER...: stop if our keys are in there, or if that cannot be ruled out.
 search() {
+  local code=0
+  python3 /scripts/find_keys.py "$open" "$@" || code=$?
+  ((code != 10)) || { touch /work/searched; fail "An unlocked key reached the drive. Do not use these keys again: make new ones"; }
+  ((code == 0)) || fail "The search for leaked keys could not finish, so the signed files were not kept. The keys may be fine: do not replace them.
+Run signing again. It first searches what this run left behind. If this message comes back, stop and ask for help"
+}
+finish() {
   local code=$?
-  python3 /scripts/find_keys.py "$open" /work /out || fail "Unlocked keys may have reached the drive. Do not use these keys again: make new ones"
+  search /work /out
+  touch /work/searched
   exit "$code"
 }
-trap search EXIT
+touch /work/started
+trap finish EXIT
+if [[ -d /last ]]; then
+  search /last
+  touch /work/last-searched
+fi
 
 umask 022
 mkdir /work/otatools

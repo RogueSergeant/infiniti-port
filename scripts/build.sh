@@ -256,6 +256,7 @@ run_lineage-sign() { sign_files lineage-unsigned lineage-signed lineage-report.j
 sign_files() {
   # The old report is about older files, so it must not outlive them, even if signing fails.
   rm -f "$work/$3"
+  source "$repo/scripts/check_swap.sh"
   [[ -n ${KEY_PASSPHRASE:-} ]] || { read -rsp "Key passphrase: " KEY_PASSPHRASE; echo; export KEY_PASSPHRASE; }
   bash "$repo/scripts/check_keys.sh" "$keys"
   set_aside "$work/$2"

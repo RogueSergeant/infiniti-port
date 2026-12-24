@@ -56,6 +56,7 @@ def main():
         "system contents": system,
         "update package": check_ota.check(signed / "ota.zip", images, keys / "releasekey.x509.pem", kind),
         "images to flash": flashed,
+        "unpacked files": check_images.check_unpacked(signed / "target_files.zip", top),
     }
     if args.kernel:
         results["kernel build"] = check_modules.check(args.kernel)[0]

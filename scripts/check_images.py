@@ -4,7 +4,9 @@ check_images.py images.zip TARGET_FILES_DIR
 """
 import hashlib
 import json
+import os
 import pathlib
+import stat
 import sys
 import zipfile
 
@@ -43,6 +45,33 @@ def check(package, top):
         return [*problems, f"images.zip cannot be read: {error}"], found
     problems += [f"images.zip: {n}.img is missing" for n in sorted(OURS) if f"{n}.img" not in found]
     return problems, found
+
+
+def check_unpacked(package, top):
+    """The other checks read the unpacked files, so those must be exactly what target_files.zip holds."""
+    top, problems = pathlib.Path(top), []
+    present = {str(p.relative_to(top)) for p in top.rglob("*") if p.is_symlink() or p.is_file()}
+    try:
+        with zipfile.ZipFile(package) as z:
+            items = [i for i in z.infolist() if not i.is_dir()]
+            names = [i.filename for i in items]
+            if len(set(names)) != len(names):
+                problems.append("target_files.zip has duplicate entries")
+            problems += [f"{n} is not in target_files.zip" for n in sorted(present - set(names))]
+            for item in items:
+                path = top / item.filename
+                if item.filename not in present:
+                    problems.append(f"{item.filename} is not in the unpacked files")
+                elif stat.S_ISLNK(item.external_attr >> 16) or path.is_symlink():
+                    if not path.is_symlink() or z.read(item).decode() != os.readlink(path):
+                        problems.append(f"{item.filename} differs from the one in target_files.zip")
+                else:
+                    with z.open(item) as one, path.open("rb") as other:
+                        if digest(one) != digest(other):
+                            problems.append(f"{item.filename} differs from the one in target_files.zip")
+    except (OSError, ValueError, zipfile.BadZipFile) as error:
+        problems.append(f"target_files.zip cannot be read: {error}")
+    return problems
 
 
 if __name__ == "__main__":

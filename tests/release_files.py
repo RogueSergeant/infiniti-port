@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import json
+import os
 import pathlib
 import shutil
 import struct
@@ -381,9 +382,17 @@ def make_signed(folder, target, images, keys):
             z.write(path, path.name)
         z.write(target / "OTA/android-info.txt", "android-info.txt")
         z.write(target / "META/fastboot-info.txt", "fastboot-info.txt")
-    with zipfile.ZipFile(folder / "target_files.zip", "w") as z:
-        z.write(target / "SYSTEM/build.prop", "SYSTEM/build.prop")
+    zip_target(folder, target)
     return folder
+
+
+def zip_target(folder, target):
+    with zipfile.ZipFile(folder / "target_files.zip", "w") as z:
+        for path in sorted(p for p in target.rglob("*") if p.is_file() or p.is_symlink()):
+            info = zipfile.ZipInfo(str(path.relative_to(target)))
+            info.create_system = 3
+            info.external_attr = path.lstat().st_mode << 16
+            z.writestr(info, os.readlink(path) if path.is_symlink() else path.read_bytes())
 
 
 def make_lineage_lists(folder, kernel):

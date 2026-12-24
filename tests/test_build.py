@@ -373,6 +373,13 @@ def test_old_report_never_outlives_a_new_signing(build, project, tmp_path, mode,
     assert not (build.work / report).exists()
 
 
+def test_swap_is_checked_before_the_passphrase_is_typed(build, tmp_path):
+    build("--until", "system")
+    (tmp_path / "swaps").write_text("Filename Type\n/swapfile file\n")
+    result = build(SWAPS=str(tmp_path / "swaps"), KEY_PASSPHRASE="")
+    assert result.returncode != 0 and "Swap on the drive" in result.stderr and "keys" not in result.log
+
+
 def test_a_wrong_passphrase_also_removes_the_report(build, project):
     build()
     (project / "scripts/check_keys.sh").write_text("exit 1\n")

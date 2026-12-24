@@ -2,16 +2,20 @@
 
 find_keys.py UNLOCKED_KEYS_DIR FOLDER...
 
+Exit codes: 0 nothing found, 10 a key was found, anything else means the search could not finish.
+
 Android's tools include public test keys, so this looks for our own keys, not for keys in general.
 It cannot see files that were already deleted. openssl_guard.sh stops those from being written.
 """
 import base64
+import os
 import pathlib
 import re
 import sys
 import zipfile
 
 CHUNK = 1 << 24
+FOUND = 10
 OVERLAP = 1 << 15
 SMALL = 1 << 20
 PEM = re.compile(rb"-----BEGIN (?:RSA )?PRIVATE " rb"KEY-----([A-Za-z0-9+/=\s]+)")
@@ -80,19 +84,32 @@ def scan_file(path, keys):
     return found
 
 
-def scan(folders, keys):
+def scan(folders, keys, unread=None):
+    """Keys found. Adds what could not be searched to unread, or stops there if that is not given."""
     problems = []
-    for folder in folders:
-        for path in sorted(pathlib.Path(folder).rglob("*")):
-            if path.is_file() and not path.is_symlink():
+
+    def skip(error):
+        if unread is None:
+            raise error
+        unread.append(f"could not search {getattr(error, 'filename', None) or path}: {error!r}")
+
+    for path in folders:
+        for folder, _, names in os.walk(path, onerror=skip):
+            for path in sorted(pathlib.Path(folder, n) for n in names):
+                if path.is_symlink() or not path.is_file():
+                    continue
                 try:
                     problems += [f"{path} contains the unlocked key {name}" for name in sorted(scan_file(path, keys))]
                 except FileNotFoundError:
                     pass  # a tool deleted its own temporary file
+                except Exception as error:  # damaged zips fail in many ways, and the rest must still be searched
+                    skip(error)
     return problems
 
 
 if __name__ == "__main__":
-    found = scan(sys.argv[2:], load(sys.argv[1]))
-    if found:
-        sys.exit("\n".join(found))
+    unread = []
+    found = scan(sys.argv[2:], load(sys.argv[1]), unread)
+    for line in found + unread:
+        print(line, file=sys.stderr)
+    sys.exit(FOUND if found else 1 if unread else 0)

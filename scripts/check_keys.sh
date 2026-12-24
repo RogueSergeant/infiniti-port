@@ -3,6 +3,7 @@
 # Usage: check_keys.sh KEYS_DIR
 set -euo pipefail
 
+source "$(dirname "$0")/check_swap.sh"
 cd "${1:?Usage: check_keys.sh KEYS_DIR}"
 names=(bluetooth gmscompat_lib media networkstack nfc platform releasekey sdk_sandbox shared)
 fail() { echo "$*" >&2; exit 1; }
