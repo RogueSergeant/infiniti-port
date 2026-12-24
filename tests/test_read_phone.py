@@ -19,6 +19,11 @@ def xbl_config(index):
     return head + program + segment
 
 
+def misc(status=0, source=0, magic=0x56740AB0, version=2):
+    """The misc partition, with Android's update note 32 KiB in."""
+    return bytes(32768) + struct.pack("<BIBB", version, magic, status, source) + bytes(57) + b"other data" * 9
+
+
 @pytest.fixture
 def phone(tmp_path, monkeypatch):
     """A stand-in phone: files instead of partitions, and adb that runs the script on this computer."""
@@ -34,8 +39,8 @@ def phone(tmp_path, monkeypatch):
             (blocks / f"{name}_{slot}").write_bytes(data + bytes(100))
     monkeypatch.setitem(read_phone.BASELINE, "stock_image_sizes", sizes)
     commands = {
-        "getprop": 'case $1 in ro.boot.slot_suffix) echo _a;; *) echo "value of $1";; esac', "blockdev": 'wc -c < "$2" | tr -d " "', "lpdump": 'echo "  Name: system_a"; echo "  Secret: x"',
-        "bootctl": 'case "$1 $2" in "get-snapshot-merge-status "*) echo none;; "is-slot-bootable 1") exit 1;; esac',
+        "getprop": 'case $1 in ro.boot.slot_suffix) echo _a;; ro.product.model) echo CPH2747;; *) echo "value of $1";; esac', "blockdev": 'wc -c < "$2" | tr -d " "', "lpdump": 'echo "  Name: system_a"; echo "  Secret: x"',
+        "bootctl": 'case "$1 $2" in "is-slot-bootable 1") exit 1;; esac',
         "find": "echo /x/private-name.zip", "unzip": 'printf "version_name=17\\nforbid_ota=0\\nother=1\\n"',
         "su": f'echo "$@" >> {tmp_path}/su.log; case "$2" in id) echo "uid=0(root)";; sh) exec sh;; esac',
         "adb": 'case "$1" in devices) printf "List of devices attached\\nSERIAL123\\tdevice\\n";; exec-out) eval "$2";; shell) eval "$3";; *) exit 9;; esac'}
@@ -43,10 +48,13 @@ def phone(tmp_path, monkeypatch):
         (tools / name).write_text(f"#!/bin/sh\n{body}\n")
         (tools / name).chmod(0o755)
     monkeypatch.setenv("PATH", f"{tools}:{os.environ['PATH']}")
-    script = read_phone.phone_script(blocks)
+    (blocks / "misc").write_bytes(misc())
+    # Android leaves an empty file behind after a finished update.
+    (tmp_path / "state").write_bytes(b"")
+    script = read_phone.phone_script(blocks, tmp_path / "state")
     monkeypatch.setattr(read_phone, "phone_script", lambda: script)
     monkeypatch.setattr(sys, "argv", ["x", str(images), str(tmp_path / "out.json")])
-    phone.images, phone.blocks, phone.tools, phone.out = images, blocks, tools, tmp_path / "out.json"
+    phone.images, phone.blocks, phone.tools, phone.out, phone.state = images, blocks, tools, tmp_path / "out.json", tmp_path / "state"
     return phone
 
 
@@ -68,11 +76,11 @@ def test_the_phone_script_only_reads():
     code = re.sub(r"\d?>(/dev/null|&1)|</dev/null", "", script)
     code = re.sub(r'grep (-\w+) "[^"$`]*"', r"grep \1", code)  # search patterns are not commands
     assert ">" not in code and "`" not in code
-    starts = re.findall(r"(?:^|\$\(|\||;|\bdo\b|\bwhile\b)\s*([a-z][\w-]*)", code, re.M)
-    assert set(starts) <= {"echo", "getprop", "bootctl", "blockdev", "head", "sha256sum", "cut", "grep", "base64", "tr", "lpdump",
+    starts = re.findall(r"(?:^|\$\(|\||;|&|\{|\bdo\b|\bwhile\b)\s*([a-z][\w-]*)", code, re.M)
+    assert set(starts) <= {"echo", "getprop", "bootctl", "blockdev", "head", "sha256sum", "cut", "grep", "base64", "tail", "tr", "lpdump",
                            "read", "while", "do", "done", "find", "unzip"}
     assert "unzip -p " in code and code.count("unzip") == 1 and "-exec" not in code and "-delete" not in code
-    assert set(re.findall(r"bootctl (\S+)", code)) == {"is-slot-bootable", "is-slot-marked-successful", "get-snapshot-merge-status"}
+    assert set(re.findall(r"bootctl (\S+)", code)) == {"is-slot-bootable", "is-slot-marked-successful"}
     assert set(re.findall(r"blockdev (\S+)", code)) == {"--getsize64"}
     assert subprocess.run(["sh", "-n"], input=script, text=True).returncode == 0
     assert not re.search(r"persist|modemst|fsg|fsc|userdata|serial|imei", script, re.I)
@@ -85,7 +93,7 @@ def test_same_firmware_in_both_slots(phone, capsys):
     assert result["rollback_index"] == {"a": 0, "b": 0} and result["versions"]["xbl_a"] == "BOOT.NEW-1"
     assert result["slots"]["a"]["is-slot-bootable"] == "yes" and result["slots"]["b"]["is-slot-bootable"] == "no"
     assert result["sizes"]["vbmeta_a"] == len(b"vbmeta" * 9) + 100
-    assert result["merge"] == "none" and result["super"] == ["Name: system_a"]
+    assert result["update"] == {"misc": "none", "updater": "none"} and result["super"] == ["Name: system_a"]
     assert result["saved_package"] == ["version_name=17", "forbid_ota=0"] and "private-name" not in phone.out.read_text()
     assert "SERIAL123" not in phone.out.read_text() + capsys.readouterr().out
 
@@ -120,9 +128,56 @@ def test_first_install_must_not_start(phone, name, data, text):
 @pytest.mark.parametrize("current,a,b,safe", [("_a", 1, 0, False), ("_a", 0, 1, True), ("_b", 0, 1, False), ("_b", 1, 0, True), ("_a", 1, 1, True),
                                               ("", 0, 0, False), ("_a", "unknown", 0, False)])
 def test_downgrade_number_of_the_slot_we_install_to(current, a, b, safe):
-    result = {"properties": {"ro.boot.slot_suffix": current}, "not_read": [], "rollback_index": {"a": a, "b": b},
+    result = {"properties": {"ro.boot.slot_suffix": current, "ro.product.model": "CPH2747"}, "not_read": [],
+              "update": {"misc": "none", "updater": "none"}, "rollback_index": {"a": a, "b": b},
               "matches_17.0.2.301": {"a": read_phone.FIRMWARE, "b": read_phone.FIRMWARE}}
     assert (read_phone.first_install_problems(result) == []) == safe
+
+
+@pytest.mark.parametrize("data,name", [
+    (misc(1), "unknown"), (misc(2), "snapshotted"), (misc(2, source=1), "snapshotted"), (misc(3), "merging"), (misc(4), "cancelled"), (misc(9), "unknown"),
+    (misc(magic=0), "unknown"), (misc(version=0), "unknown"), (misc()[:32800], "unknown"), (bytes(70000), "unknown"), (b"", "unknown"), (None, "unknown"),
+])
+def test_unfinished_update_in_misc(phone, data, name):
+    (phone.blocks / "misc").unlink()
+    if data is not None:
+        (phone.blocks / "misc").write_bytes(data)
+    assert read(phone, safe=False)["update"] == {"misc": name, "updater": "none"}
+    assert f"an update is unfinished, or its state could not be read (misc: {name}" in phone.stop
+
+
+@pytest.mark.parametrize("data,name", [
+    (rf.field(1, 1), "initiated"), (rf.field(1, 2) + rf.field(5, 1) + rf.field(8, b"x/y:17"), "unverified"), (rf.field(1, 3), "merging"),
+    (rf.field(1, 4), "merge-needs-reboot"), (rf.field(1, 5), "merge-completed"), (rf.field(1, 6) + rf.field(7, 4), "merge-failed"),
+    (rf.field(1, 7), "cancelled"), (rf.field(1, 99), "unknown"), (b"merging", "unknown"), (b"unverified", "unknown"),
+    (b"error: no such command", "unknown"), (b"\n", "unknown"), (None, "unknown"),
+])
+def test_unfinished_update_in_the_updaters_own_file(phone, data, name):
+    phone.state.unlink()
+    if data is not None:
+        phone.state.write_bytes(data)
+    assert read(phone, safe=False)["update"] == {"misc": "none", "updater": name}
+    assert f"updater: {name}" in phone.stop
+
+
+@pytest.mark.parametrize("data", [b"", b"none", rf.field(1, 0), rf.field(9, 1) + rf.field(12, 1)])
+def test_finished_update(phone, data):
+    phone.state.write_bytes(data)
+    assert read(phone)["update"]["updater"] == "none"
+
+
+def test_empty_state_file_is_not_the_same_as_an_unreadable_one(phone):
+    (phone.tools / "base64").write_text('#!/bin/sh\nexit 1\n')
+    (phone.tools / "base64").chmod(0o755)
+    assert read(phone, safe=False)["update"] == {"misc": "unknown", "updater": "unknown"}
+
+
+@pytest.mark.parametrize("model", ["CPH2745", "CPH2767", "PLK110", "cph2747", "CPH2747 x", ""])
+def test_wrong_model(phone, model):
+    tool = phone.tools / "getprop"
+    tool.write_text(tool.read_text().replace("CPH2747", f'"{model}"'))
+    read(phone, safe=False)
+    assert f"this phone is {model or 'an unknown model'}, not CPH2747" in phone.stop
 
 
 def test_rooted_startup_image_does_not_matter(phone, capsys):

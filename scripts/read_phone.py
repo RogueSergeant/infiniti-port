@@ -14,6 +14,8 @@ import struct
 import subprocess
 import sys
 
+import check_ota
+
 BASELINE = json.loads((pathlib.Path(__file__).resolve().parent / "stock_baseline.json").read_text())
 FIRMWARE = [n for n in BASELINE["firmware_partitions"] if not n.startswith("my_")]
 BOOT = ["boot", "dtbo", "init_boot", "pvmfw", "recovery", "vbmeta", "vbmeta_system", "vbmeta_vendor", "vendor_boot"]
@@ -22,13 +24,24 @@ PROPERTIES = ["ro.product.model", "ro.build.display.id", "ro.build.date.utc", "r
               "ro.boot.hypervisor.protected_vm.supported"]
 
 
-def phone_script(blocks="/dev/block/by-name"):
+MODEL = "CPH2747"
+# OxygenOS has no bootctl to ask, so read what it would read: a 64-byte note in misc, and the updater's own file. The updater
+# marks an update that is still being written, which the note leaves out. Names and numbers are from Android 17's source.
+MISC_NOTE, MISC_MAGIC = 32768, 0x56740AB0
+MISC_STATES = {0: "none", 2: "snapshotted", 3: "merging", 4: "cancelled"}
+UPDATER_STATES = {0: "none", 1: "initiated", 2: "unverified", 3: "merging", 4: "merge-needs-reboot", 5: "merge-completed",
+                  6: "merge-failed", 7: "cancelled"}
+
+
+def phone_script(blocks="/dev/block/by-name", state="/metadata/ota/state"):
     """Every command here only reads."""
     lines = [f'echo "prop {name} $(getprop {name})"' for name in PROPERTIES]
     for slot in (0, 1):
         for what in ("is-slot-bootable", "is-slot-marked-successful"):
             lines.append(f'bootctl {what} {slot} >/dev/null 2>&1; echo "slot {slot} {what} exit $?"')
-    lines.append('echo "merge $(bootctl get-snapshot-merge-status 2>&1)"')
+    lines.append(f'echo "update misc $(tail -c +{MISC_NOTE + 1} {blocks}/misc 2>/dev/null | head -c 64 | base64 | tr -d "\\n")"')
+    # The full stop shows that the file was read, because after a finished update it is empty.
+    lines.append(f'echo "update updater $({{ base64 < {state} && echo .; }} 2>/dev/null | tr -d "\\n")"')
     for name in BOOT + FIRMWARE:
         size = BASELINE["stock_image_sizes"][name]
         for slot in "ab":
@@ -73,12 +86,28 @@ def find_rollback_index(data):
     return None
 
 
+def misc_state(data):
+    if len(data) != 64:
+        return "unknown"
+    version, magic, status = struct.unpack_from("<BIB", data)
+    return MISC_STATES.get(status, "unknown") if (version, magic) == (2, MISC_MAGIC) else "unknown"
+
+
+def updater_state(data):
+    if data == b"none":
+        return "none"
+    try:
+        return UPDATER_STATES.get(check_ota.fields(data).get(1, [0])[-1], "unknown")
+    except (ValueError, IndexError, TypeError):
+        return "unknown"
+
+
 def summary(text, images):
     images, rows = pathlib.Path(images), [line.split(" ", 2) for line in text.splitlines()]
     if not rows or rows[-1] != ["end"]:
         raise ValueError("the phone's answer is incomplete")
     result = {"properties": {}, "slots": {}, "sizes": {}, "matches_17.0.2.301": {"a": [], "b": []},
-              "differs_from_17.0.2.301": {"a": [], "b": []}, "not_read": [], "versions": {}, "rollback_index": {}, "saved_package": [], "super": []}
+              "differs_from_17.0.2.301": {"a": [], "b": []}, "not_read": [], "versions": {}, "rollback_index": {}, "update": {"misc": "unknown", "updater": "unknown"}, "saved_package": [], "super": []}
     empty = hashlib.sha256(b"").hexdigest()
     for kind, name, *rest in (r for r in rows if len(r) > 1):
         value = rest[0] if rest else ""
@@ -87,8 +116,10 @@ def summary(text, images):
         elif kind == "slot":
             what, _, code = value.split()
             result["slots"].setdefault("ab"[int(name)], {})[what] = {"0": "yes", "1": "no"}.get(code, "unknown")
-        elif kind == "merge":
-            result["merge"] = " ".join([name, value]).strip()
+        elif kind == "update" and name == "misc":
+            result["update"][name] = misc_state(base64.b64decode(value))
+        elif kind == "update" and value.endswith("."):
+            result["update"][name] = updater_state(base64.b64decode(value[:-1]))
         elif kind == "part":
             size, _, digest = value.partition(" ")
             base, slot = name.rsplit("_", 1)
@@ -111,6 +142,12 @@ def summary(text, images):
 def first_install_problems(result):
     """The install goes to the slot not in use. Both slots must hold 17.0.2.301, and the target must not be older."""
     problems = [f"{name} could not be read" for name in result["not_read"]]
+    model = result["properties"].get("ro.product.model")
+    if model != MODEL:
+        problems.append(f"this phone is {model or 'an unknown model'}, not {MODEL}")
+    if set(result["update"].values()) != {"none"}:
+        found = ", ".join(f"{k}: {v}" for k, v in result["update"].items())
+        problems.append(f"an update is unfinished, or its state could not be read ({found})")
     for slot in "ab":
         known = [*result["matches_17.0.2.301"][slot], *(n.rsplit("_", 1)[0] for n in result["not_read"] if n.endswith(f"_{slot}"))]
         problems += [f"slot {slot}: {name} is not 17.0.2.301" for name in FIRMWARE if name not in known]
