@@ -1,0 +1,22 @@
+From: Bruno Martins <bgcngm@gmail.com>
+Subject: check_boot_jars: allow OnePlus and Qualcomm telephony packages
+
+The build rejects oplus-fwk and the Qualcomm telephony library in the boot classpath otherwise.
+Rebased and extended with org.codeaurora.internal.
+
+Origin: LineageOS/android_build_soong 5cc559e90caf7f4992f9885b458cfb0d5823a32c
+Licence: Apache-2.0
+---
+diff --git a/scripts/check_boot_jars/package_allowed_list.txt b/scripts/check_boot_jars/package_allowed_list.txt
+index d13678f50927722656c846b5b81c6dff651a0e55..6c7d11d4711c6be332f90365a7f1eb16347f314f 100644
+--- a/scripts/check_boot_jars/package_allowed_list.txt
++++ b/scripts/check_boot_jars/package_allowed_list.txt
+@@ -212,3 +212,8 @@ com\.google\.wear\..*
+ # Packages used for display offload in Wear OS
+ vendor\.google_clockwork\.displayoffload3
+ vendor\.google_clockwork\.displayoffload3\..*
++
++###################################################
++# OnePlus and Qualcomm telephony classes used by the infiniti vendor files
++com\.oplus\..*
++org\.codeaurora\.internal

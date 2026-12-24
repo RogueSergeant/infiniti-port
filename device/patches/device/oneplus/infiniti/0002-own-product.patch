@@ -1,0 +1,166 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: own EU product, no Lineage or eSIM parts
+
+Licence: the same as the files it changes
+---
+diff --git a/AndroidProducts.mk b/AndroidProducts.mk
+index 3d504521aeee3a90de5086dce640e7975b69112b..1e55e3434a2ba4a8c2829df92e6c18ace51f4fca 100644
+--- a/AndroidProducts.mk
++++ b/AndroidProducts.mk
+@@ -4,4 +4,4 @@
+ #
+ 
+ PRODUCT_MAKEFILES := \
+-    $(LOCAL_DIR)/lineage_infiniti.mk
++    $(LOCAL_DIR)/infiniti.mk
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index f95243666a4e087f1561df522ad994bdaaffa2eb..f46f903286545129f7c7dd7d0cc7b2f36fd46fb1 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -11,15 +11,9 @@ include device/oneplus/sm8850-common/BoardConfigCommon.mk
+ 
+ DEVICE_PATH := device/oneplus/infiniti
+ 
+-# Assert
+-TARGET_OTA_ASSERT_DEVICE := OP60FFL1,OP611FL1
+-
+ # Display
+ TARGET_SCREEN_DENSITY := 560
+ 
+-# Kernel
+-TARGET_KERNEL_BAZEL_FLAGS += --//vendor/oneplus/sm8850:dtbo_config=//vendor/oneplus/sm8850-devicetrees:infiniti_dtbo_config
+-
+ # Properties
+ TARGET_ODM_PROP += $(DEVICE_PATH)/properties/odm.prop
+ TARGET_SYSTEM_EXT_PROP += $(DEVICE_PATH)/properties/system_ext.prop
+@@ -29,6 +23,8 @@ TARGET_VENDOR_PROP += $(DEVICE_PATH)/properties/vendor.prop
+ TARGET_RECOVERY_DENSITY := xxhdpi
+ TARGET_RECOVERY_UI_MARGIN_HEIGHT := 103
+ 
++include hardware/qcom-caf/common/BoardConfigQcom.mk
++
+ # No firmware. Every partition in an update must be one this build creates.
+ INFINITI_BUILT_PARTITIONS := \
+     boot dtbo init_boot odm product pvmfw recovery system system_dlkm system_ext \
+diff --git a/device.mk b/device.mk
+index 217b69dfd103cd79831b0b6da01e50f5b69cfd48..f57b505a787ab9583a47094771b523c90a28b441 100644
+--- a/device.mk
++++ b/device.mk
+@@ -28,18 +28,10 @@ PRODUCT_PACKAGES += \
+ # Keymint
+ PRODUCT_PACKAGES += \
+     android.hardware.security.keymint3-service.strongbox.nxp \
+-    android.hardware.weaver-service.nxp
+-
+-# LiveDisplay
+-$(call soong_config_set_bool,OPLUS_LINEAGE_LIVEDISPLAY_HAL,ENABLE_SE,false)
++    android.hardware.weaver2-service.nxp
+ 
+ # Overlays
+-DEVICE_PACKAGE_OVERLAYS += \
+-    $(LOCAL_PATH)/overlay-lineage
+-
+ PRODUCT_PACKAGES += \
+-    EuiccPolicyResTarget \
+-    FrameworksResEuicc \
+     NfcResTarget \
+     OPlusFrameworksResTarget \
+     OPlusSettingsProviderResTarget \
+@@ -47,10 +39,6 @@ PRODUCT_PACKAGES += \
+     OPlusSystemUIResTarget \
+     OPlusWifiResTarget
+ 
+-# PowerShare
+-PRODUCT_PACKAGES += \
+-    vendor.lineage.powershare-service.oplus
+-
+ # Recovery
+ $(call soong_config_set_bool,recovery,target_recovery_uses_qti_drm,true)
+ 
+@@ -69,27 +57,12 @@ $(call soong_config_set_bool,OPLUS_SENSORS,ENABLE_PEDOMETER_MINUTE,true)
+ PRODUCT_SOONG_NAMESPACES += \
+     $(LOCAL_PATH)
+ 
+-# Telephony
+-PRODUCT_PACKAGES += \
+-    OplusEsimSwitcher \
+-    OplusEuicc
+-
+-PRODUCT_COPY_FILES += \
+-    frameworks/native/data/etc/android.hardware.telephony.euicc.mep.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/android.hardware.telephony.euicc.mep.xml \
+-    frameworks/native/data/etc/android.hardware.telephony.euicc.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/android.hardware.telephony.euicc.xml
+-
+-$(call soong_config_set_bool,oplus_esim_switcher,subsys_radio_compat,true)
+-
+-# Touch features
+-$(call soong_config_set_bool,OPLUS_LINEAGE_TOUCH_HAL,ENABLE_GM,true)
+-$(call soong_config_set,OPLUS_LINEAGE_TOUCH_HAL,HTPR_ENABLE_VALUE,14)
+-
+ # Vibrator
+ PRODUCT_PACKAGES += \
+     vendor.qti.hardware.vibrator.service
+ 
+ $(call soong_config_set_bool,qti_vibrator,use_effect_stream,true)
+-$(call soong_config_set,qti_vibrator,effect_lib,libqtivibratoreffect.oplus.infiniti)
++$(call soong_config_set,qti_vibrator,effect_lib,//device/oneplus/infiniti:libqtivibratoreffect.oplus.infiniti)
+ 
+ # Inherit from the common OEM chipset makefile.
+ $(call inherit-product, device/oneplus/sm8850-common/common.mk)
+diff --git a/infiniti.mk b/infiniti.mk
+new file mode 100644
+index 0000000000000000000000000000000000000000..9ade066d5db08acc91d2e33334c385873131e4fe
+--- /dev/null
++++ b/infiniti.mk
+@@ -0,0 +1,24 @@
++#
++# SPDX-FileCopyrightText: The LineageOS Project
++# SPDX-License-Identifier: Apache-2.0
++#
++
++ifeq ($(OFFICIAL_BUILD),true)
++$(error infiniti is an unofficial port and has no official update channel)
++endif
++
++# Inherit from those products. Most specific first.
++$(call inherit-product, $(SRC_TARGET_DIR)/product/core_64_bit_only.mk)
++$(call inherit-product, $(SRC_TARGET_DIR)/product/full_base_telephony.mk)
++
++# Inherit from infiniti device
++$(call inherit-product, device/oneplus/infiniti/device.mk)
++
++PRODUCT_COPY_FILES += \
++    device/sample/etc/apns-full-conf.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/apns-conf.xml
++
++PRODUCT_NAME := infiniti
++PRODUCT_DEVICE := infiniti
++PRODUCT_MANUFACTURER := OnePlus
++PRODUCT_BRAND := OnePlus
++PRODUCT_MODEL := CPH2747
+diff --git a/properties/24863/build.EU.prop b/properties/24863/build.EU.prop
+index e773e5d8b5c0e1b02405548b25687b7998b7ef91..ef6f5251d118629a41b6e61a4fa1ec3f9b4e1dc3 100644
+--- a/properties/24863/build.EU.prop
++++ b/properties/24863/build.EU.prop
+@@ -5,5 +5,6 @@ ro.vendor.oplus.regionmark=EUEX
+ ro.vendor.oplus.radio.sar_regionmark=EUEX
+ 
+ # Key attestation
++ro.product.device_for_attestation=OP611FL1
+ ro.product.model_for_attestation=CPH2747
+ ro.product.name_for_attestation=CPH2747EEA
+diff --git a/properties/24863/build.default.prop b/properties/24863/build.default.prop
+index 1293e93a602cfa2fd50e12a19cfaa1deae6df1f8..da1e5d9f0571f7589a169b1ce98b42852bad605d 100644
+--- a/properties/24863/build.default.prop
++++ b/properties/24863/build.default.prop
+@@ -1,4 +1,4 @@
+-import /odm/etc/${ro.boot.prjname}/build.${ro.boot.hardware.revision}.prop
++import /odm/etc/${ro.boot.prjname}/build.EU.prop
+ 
+ # eSIM
+ ro.vendor.oplus.radio.esim.feature=2
+diff --git a/properties/system_ext.prop b/properties/system_ext.prop
+index 7d216b77927da6b81a81c65cecd2eacce21806a1..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391 100644
+--- a/properties/system_ext.prop
++++ b/properties/system_ext.prop
+@@ -1,2 +0,0 @@
+-# IFAA
+-sys.oplus.ifaa.model=ONEPLUS-R24831

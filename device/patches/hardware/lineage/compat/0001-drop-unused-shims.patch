@@ -1,0 +1,55 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: remove libraries whose Lineage-only dependencies are absent
+
+Licence: the same as the files it changes
+---
+diff --git a/Android.bp b/Android.bp
+index 036cbecc03637135c89ba5ab4a424b5cbee03da4..11179afc851afc9aeb4c79b7c5678ee4371b3262 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -343,25 +343,6 @@ cc_library {
+     system_ext_specific: true,
+ }
+ 
+-cc_library {
+-    name: "libgui_shim_vendor",
+-    defaults: ["libgui_shim_defaults"],
+-    shared_libs: ["libgui_vendor"],
+-    vendor: true,
+-}
+-
+-cc_library_shared {
+-    name: "libgui_buffer_shim_vendor",
+-    defaults: ["libgui_shim_defaults"],
+-    srcs: ["libgui/BufferItemConsumer.cpp"],
+-    shared_libs: [
+-        "libgui_vendor",
+-        "libutils",
+-    ],
+-    compile_multilib: "64",
+-    vendor: true,
+-}
+-
+ cc_prebuilt_library_shared {
+     name: "libhidlbase-v32",
+     system_ext_specific: true,
+@@ -672,19 +653,6 @@ cc_library_shared {
+     vendor_available: true,
+ }
+ 
+-cc_library_shared {
+-    name: "libwfdservice_shim",
+-    shared_libs: [
+-        "android.media.audio.common.types-V5-cpp",
+-        "audioclient-types-aidl-cpp",
+-        "libaudioclient",
+-        "libaudiofoundation",
+-        "libutils",
+-    ],
+-    srcs: ["libwfdservice/libwfdservice_shim.cpp"],
+-    system_ext_specific: true,
+-}
+-
+ cc_library {
+     name: "libip_checksum_shim",
+     whole_static_libs: [

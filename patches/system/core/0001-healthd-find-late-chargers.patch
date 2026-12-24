@@ -1,0 +1,28 @@
+From: Abhijeet Dharmapurikar <adharmap@codeaurora.org>
+Subject: healthd: look for new chargers at every battery update
+
+The charger drivers can register after healthd starts, and charging would then not be shown.
+Reduced to a directory scan before the existing loop. GrapheneOS already handles unknown types.
+
+Origin: LineageOS/android_system_core 51d46436c5e8c2499bf72ba5584837fbc75bd0a5
+Licence: Apache-2.0
+---
+diff --git a/healthd/BatteryMonitor.cpp b/healthd/BatteryMonitor.cpp
+index dabe48cedb6731acb42e2df9087e104b4db19fa7..9d24a59ce67e68dfa33c3c7f3f0aac4178eeceda 100644
+--- a/healthd/BatteryMonitor.cpp
++++ b/healthd/BatteryMonitor.cpp
+@@ -556,6 +556,14 @@ void BatteryMonitor::updateValues(void) {
+ 
+     double MaxPower = 0;
+ 
++    // Charger drivers can register after this service started, so look again.
++    std::unique_ptr<DIR, decltype(&closedir)> dir(opendir(POWER_SUPPLY_SYSFS_PATH), closedir);
++    if (dir) {
++        while (const dirent* entry = readdir(dir.get())) {
++            if (entry->d_name[0] != '.') updateChargerPresence(entry->d_name);
++        }
++    }
++
+     for (const auto& chargerName : mChargerNames) {
+         String8 path;
+         path.appendFormat("%s/%s/online", POWER_SUPPLY_SYSFS_PATH, chargerName.c_str());

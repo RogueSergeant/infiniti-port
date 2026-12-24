@@ -1,0 +1,20 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: libandroid_runtime_lazy: allow the infiniti vendor files to use it
+
+The Qualcomm connectivity library libCneAppJni.so links to it.
+
+Origin: ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2, compat.py (Apache-2.0)
+Licence: Apache-2.0
+---
+diff --git a/libs/android_runtime_lazy/Android.bp b/libs/android_runtime_lazy/Android.bp
+index b0caabb6916ceb6ec79d8d344598a2496cd5194f..7fea858262a63bbfe6e052295472200c55c53b01 100644
+--- a/libs/android_runtime_lazy/Android.bp
++++ b/libs/android_runtime_lazy/Android.bp
+@@ -55,6 +55,7 @@ cc_library {
+     // Only static linking is permitted for LLNDK libraries to avoid loading libandroid_runtime directly.
+     visibility: [
+         ":__subpackages__",
++        "//vendor/oneplus/sm8850-common",
+         "//frameworks/av/media/ndk",
+         "//frameworks/native/libs/binder/ndk",
+         // TODO(b/542401980) remove this and make the library "cc_library_static"

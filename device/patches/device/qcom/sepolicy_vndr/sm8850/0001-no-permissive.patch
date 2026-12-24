@@ -1,0 +1,73 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: remove permissive test domains
+
+Licence: the same as the files it changes
+---
+diff --git a/generic/vendor/test/pdt_app.te b/generic/vendor/test/pdt_app.te
+index d785503b39d707a8c0a56905fa41133eca52b9af..d9d9b2b0cd83f6c49878d49d835b6a75f3ef7b27 100644
+--- a/generic/vendor/test/pdt_app.te
++++ b/generic/vendor/test/pdt_app.te
+@@ -32,7 +32,6 @@ userdebug_or_eng(`
+ type vendor_pdt_app, domain;
+ app_domain(vendor_pdt_app);
+ net_domain(vendor_pdt_app)
+-permissive vendor_pdt_app;
+ # r_dir_file(vendor_pdt_app, domain)
+ dontaudit vendor_pdt_app service_manager_type:service_manager *;
+ dontaudit vendor_pdt_app hwservice_manager_type:hwservice_manager *;
+diff --git a/generic/vendor/test/vendor-qti-testscripts.te b/generic/vendor/test/vendor-qti-testscripts.te
+index 1555f40677b9519821c24266ea09159cf73a6202..0c18e7c63088d8fd0057b135ab645335357fdbb2 100644
+--- a/generic/vendor/test/vendor-qti-testscripts.te
++++ b/generic/vendor/test/vendor-qti-testscripts.te
+@@ -28,7 +28,6 @@
+ userdebug_or_eng(`
+   type vendor-qti-testscripts, domain, mlstrustedsubject;
+   type vendor-qti-testscripts_exec, exec_type, file_type, vendor_file_type;
+-  permissive vendor-qti-testscripts;
+ 
+   domain_trans(init, vendor_shell_exec, vendor-qti-testscripts)
+ 
+diff --git a/qva/vendor/test/aoncameraservice_app.te b/qva/vendor/test/aoncameraservice_app.te
+index 21cbc8b96e2c2bd8ed3c980a48131e9a86338678..be1208161ffcceeec0c4410fb7e4e3b9556f1dfe 100644
+--- a/qva/vendor/test/aoncameraservice_app.te
++++ b/qva/vendor/test/aoncameraservice_app.te
+@@ -27,7 +27,6 @@
+ 
+ userdebug_or_eng(`
+ type aoncameraservice_app, domain;
+-permissive aoncameraservice_app;
+ app_domain(aoncameraservice_app)
+ diag_use(aoncameraservice_app)
+ binder_call(aoncameraservice_app, hal_camera)
+diff --git a/qva/vendor/test/hal_debugutils_default.te b/qva/vendor/test/hal_debugutils_default.te
+index 61448dcfc14162e0a060d5704e1e44ed44202a8a..c3664ca176f5d62a66649631e843e3bbd0228e74 100644
+--- a/qva/vendor/test/hal_debugutils_default.te
++++ b/qva/vendor/test/hal_debugutils_default.te
+@@ -36,7 +36,6 @@ type vendor_hal_debugutils_default_exec, exec_type, vendor_file_type, file_type;
+ hal_server_domain(vendor_hal_debugutils_default, vendor_hal_debugutils)
+ init_daemon_domain(vendor_hal_debugutils_default)
+ 
+-permissive vendor_hal_debugutils_default;
+ binder_call(vendor_hal_debugutils_server, vendor_hal_debugutils_client);
+ binder_call(vendor_hal_debugutils_client, vendor_hal_debugutils_server);
+ binder_call(vendor_hal_debugutils_server, servicemanager);
+diff --git a/qva/vendor/test/vendor_cta_app.te b/qva/vendor/test/vendor_cta_app.te
+index dfca15501b2802f7260c818896dccb325bf0bd73..23df56cb2608a8b64acf8cb36fcee8befcb7938d 100644
+--- a/qva/vendor/test/vendor_cta_app.te
++++ b/qva/vendor/test/vendor_cta_app.te
+@@ -32,5 +32,4 @@ userdebug_or_eng(`
+ type vendor_cta_app, domain;
+ net_domain(vendor_cta_app)
+ app_domain(vendor_cta_app);
+-permissive vendor_cta_app;
+ ')
+diff --git a/qva/vendor/test/vendor_logkit_app.te b/qva/vendor/test/vendor_logkit_app.te
+index 5b3d62dd2fc1a4c55591fef42d254b0f34232c8b..f451006be2d249ecc71a54a135fe34558351037d 100644
+--- a/qva/vendor/test/vendor_logkit_app.te
++++ b/qva/vendor/test/vendor_logkit_app.te
+@@ -31,5 +31,4 @@
+ userdebug_or_eng(`
+ type vendor_logkit_app, domain;
+ app_domain(vendor_logkit_app);
+-permissive vendor_logkit_app;
+ ')

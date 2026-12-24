@@ -1,0 +1,25 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: do not install the Google eSIM app
+
+Licence: the same as the files it changes
+---
+diff --git a/infiniti-vendor.mk b/infiniti-vendor.mk
+index c1bedeb7620c3c99aa69f1c494c7935262299b41..ce1d06fdecc030e552070c14a1962e21ad074b6b 100644
+--- a/infiniti-vendor.mk
++++ b/infiniti-vendor.mk
+@@ -508,7 +508,6 @@ PRODUCT_COPY_FILES += \
+     vendor/oneplus/infiniti/proprietary/odm/lib64/camera/revision.txt:$(TARGET_COPY_OUT_ODM)/lib64/camera/revision.txt \
+     vendor/oneplus/infiniti/proprietary/odm/lib64/face_ree_model/faceunlock.model:$(TARGET_COPY_OUT_ODM)/lib64/face_ree_model/faceunlock.model \
+     vendor/oneplus/infiniti/proprietary/odm/vendor/etc/wifi/WCNSS_qcom_cfg.ini:$(TARGET_COPY_OUT_ODM)/vendor/etc/wifi/WCNSS_qcom_cfg.ini \
+-    vendor/oneplus/infiniti/proprietary/product/etc/permissions/privapp-permissions-euiccgoogle.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/permissions/privapp-permissions-euiccgoogle.xml \
+     vendor/oneplus/infiniti/proprietary/vendor/etc/acdbdata/canoe_mtp/acdb_cal.acdb:$(TARGET_COPY_OUT_VENDOR)/etc/acdbdata/canoe_mtp/acdb_cal.acdb \
+     vendor/oneplus/infiniti/proprietary/vendor/etc/audio/sku_canoe/mixer_paths_canoe_mtp.xml:$(TARGET_COPY_OUT_VENDOR)/etc/audio/sku_canoe/mixer_paths_canoe_mtp.xml \
+     vendor/oneplus/infiniti/proprietary/vendor/etc/display/sdm_display_resolution_extn.xml:$(TARGET_COPY_OUT_VENDOR)/etc/display/sdm_display_resolution_extn.xml \
+@@ -1038,7 +1037,6 @@ PRODUCT_PACKAGES += \
+     odm_lib_rfsa_adsp_libtfadsp_sb5_5_rx_so \
+     odm_lib_rfsa_adsp_libtfadsp_sb5_5_tx_so \
+     odm_lib_rfsa_adsp_nlc_bgth_v1_5_so \
+-    EuiccGoogle \
+     vendor.qti.camera.aon-impl.xml \
+     vendor.qti.camera.offlinecamera-impl.xml \
+     vendor.qti.camera.provider.xml \

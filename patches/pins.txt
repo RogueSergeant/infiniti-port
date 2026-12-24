@@ -1,0 +1,7 @@
+# GrapheneOS repositories that are patched, at tag 2026121600
+bionic e1e67306b5636a10336722ae5f1f437f7cbf8eaf
+build/soong 0e53efb248683fa29cf12b68ccb7b891ede7513f
+frameworks/native 29ef5bb0d8a1f4448e844c8b4940764d53138d66
+hardware/qcom/wlan d505c0672c66e93a7b4fd8ba2c273a0e850c261b
+prebuilts/misc 9a1a880ec8bd971dd398fe10c7550653a6552483
+system/core d60ff1510b60750246f34d384f7bf184a3fcb34f

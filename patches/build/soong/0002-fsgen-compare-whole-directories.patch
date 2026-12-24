@@ -1,0 +1,22 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: fsgen: compare whole directory names
+
+A plain prefix test treats "etc/foo-bar" as part of "etc/foo". The same file already has the right test.
+The corvette port needed this on the same tag. Whether this phone hits it is not known until a build.
+
+Origin: ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2, compat.py (Apache-2.0)
+Licence: Apache-2.0
+---
+diff --git a/fsgen/prebuilt_etc_modules_gen.go b/fsgen/prebuilt_etc_modules_gen.go
+index 9b8d221d5c894453b1d421ff499af6f53fd6e640..e58df9959dd9c6bbba8d8878e7cb271c3cc2b963 100644
+--- a/fsgen/prebuilt_etc_modules_gen.go
++++ b/fsgen/prebuilt_etc_modules_gen.go
+@@ -419,7 +419,7 @@ func createPrebuiltEtcModulesInDirectory(ctx android.LoadHookContext, partition,
+ 		for _, etcInstallPath := range android.SortedKeys(etcInstallPathToFactoryList) {
+ 			// Do not break when found but iterate until the end to find a module with more
+ 			// specific install path
+-			if strings.HasPrefix(destDir, etcInstallPath) {
++			if isSubdirectory(etcInstallPath, destDir) {
+ 				etcInstallPathKey = etcInstallPath
+ 			}
+ 		}

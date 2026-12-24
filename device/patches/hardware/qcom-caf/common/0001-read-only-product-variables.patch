@@ -1,0 +1,142 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: check namespaces instead of setting them; drop mkdir modules, which need Lineage Soong
+
+Licence: the same as the files it changes
+---
+diff --git a/Android.bp b/Android.bp
+index 6d39a3fcf16f3a45ace4ba7281e36d6a6a871811..033a3d7ce8447d1e148af40b9c635b651c0cbe5a 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -788,42 +788,6 @@ install_symlink {
+     }),
+ }
+ 
+-mkdir {
+-    name: "vendor_bt_firmware_mountpoint",
+-    dir: "bt_firmware",
+-    vendor: true,
+-}
+-
+-mkdir {
+-    name: "vendor_dsp_mountpoint",
+-    dir: "dsp",
+-    vendor: true,
+-}
+-
+-mkdir {
+-    name: "vendor_firmware_mnt_mountpoint",
+-    dir: "firmware_mnt",
+-    vendor: true,
+-}
+-
+-mkdir {
+-    name: "vendor_firmware-modem_mountpoint",
+-    dir: "firmware-modem",
+-    vendor: true,
+-}
+-
+-mkdir {
+-    name: "vendor_soccp_firmware_mountpoint",
+-    dir: "soccp_firmware",
+-    vendor: true,
+-}
+-
+-mkdir {
+-    name: "vendor_vm-system_mountpoint",
+-    dir: "vm-system",
+-    vendor: true,
+-}
+-
+ prebuilt_hidl_interfaces {
+     name: "hidl_com_qualcomm_qti_dpm_api_interface",
+     interfaces: [
+diff --git a/BoardConfigQcom.mk b/BoardConfigQcom.mk
+index cc99a317e7105c0626203d08a7647217686b1338..4a5a656c63d57175836868ffa2defc96265f4993 100644
+--- a/BoardConfigQcom.mk
++++ b/BoardConfigQcom.mk
+@@ -414,20 +414,20 @@ endif
+ 
+ # Allow a device to opt-out hardset of PRODUCT_SOONG_NAMESPACES
+ QCOM_SOONG_NAMESPACE ?= hardware/qcom-caf/$(QCOM_HARDWARE_VARIANT)
+-PRODUCT_SOONG_NAMESPACES += $(QCOM_SOONG_NAMESPACE)
++QCOM_REQUIRED_NAMESPACES += $(QCOM_SOONG_NAMESPACE)
+ 
+ # Add bootctrl to PRODUCT_SOONG_NAMESPACES
+-PRODUCT_SOONG_NAMESPACES += hardware/qcom-caf/bootctrl
++QCOM_REQUIRED_NAMESPACES += hardware/qcom-caf/bootctrl
+ 
+ # Add display-commonsys to PRODUCT_SOONG_NAMESPACES for QSSI supported platforms
+ ifneq ($(filter $(QSSI_SUPPORTED_PLATFORMS),$(TARGET_BOARD_PLATFORM)),)
+-    PRODUCT_SOONG_NAMESPACES += \
++    QCOM_REQUIRED_NAMESPACES += \
+         vendor/qcom/opensource/commonsys/display \
+         vendor/qcom/opensource/commonsys-intf/display \
+         vendor/qcom/opensource/interfaces/qacs/ambientdatacapture
+ 
+     ifeq ($(filter $(UM_5_10_FAMILY) $(UM_5_15_FAMILY) $(UM_6_1_FAMILY) $(UM_6_6_FAMILY) $(UM_6_12_FAMILY),$(TARGET_BOARD_PLATFORM)),)
+-        PRODUCT_SOONG_NAMESPACES += \
++        QCOM_REQUIRED_NAMESPACES += \
+             vendor/qcom/opensource/display
+         $(call soong_config_set,qtidisplay,libdisplayconfig_qti_namespace,vendor/qcom/opensource/display)
+     else
+@@ -441,28 +441,28 @@ endif
+ # Add data-ipa-cfg-mgr to PRODUCT_SOONG_NAMESPACES if needed
+ ifneq ($(USE_DEVICE_SPECIFIC_DATA_IPA_CFG_MGR),true)
+     ifneq ($(filter $(LEGACY_UM_PLATFORMS),$(TARGET_BOARD_PLATFORM)),)
+-        PRODUCT_SOONG_NAMESPACES += vendor/qcom/opensource/data-ipa-cfg-mgr-legacy-um
++        QCOM_REQUIRED_NAMESPACES += vendor/qcom/opensource/data-ipa-cfg-mgr-legacy-um
+     else
+-        PRODUCT_SOONG_NAMESPACES += hardware/qcom-caf/$(QCOM_HARDWARE_VARIANT)/data-ipa-cfg-mgr
++        QCOM_REQUIRED_NAMESPACES += hardware/qcom-caf/$(QCOM_HARDWARE_VARIANT)/data-ipa-cfg-mgr
+     endif
+ endif
+ 
+ # Add dataservices to PRODUCT_SOONG_NAMESPACES if needed
+ ifneq ($(USE_DEVICE_SPECIFIC_DATASERVICES),true)
+-    PRODUCT_SOONG_NAMESPACES += vendor/qcom/opensource/dataservices
++    QCOM_REQUIRED_NAMESPACES += vendor/qcom/opensource/dataservices
+ endif
+ 
+ # Add sound trigger HAL to PRODUCT_SOONG_NAMESPACES if needed
+ ifeq ($(BOARD_SUPPORTS_OPENSOURCE_STHAL),true)
+     ifneq ($(filter $(LEGACY_UM_PLATFORMS),$(TARGET_BOARD_PLATFORM)),)
+-        PRODUCT_SOONG_NAMESPACES += vendor/qcom/opensource/audio-hal/st-hal
++        QCOM_REQUIRED_NAMESPACES += vendor/qcom/opensource/audio-hal/st-hal
+     else
+         ifneq ($(filter $(UM_5_10_FAMILY) $(UM_5_15_FAMILY) $(UM_6_1_FAMILY),$(TARGET_BOARD_PLATFORM)),)
+-            PRODUCT_SOONG_NAMESPACES += vendor/qcom/opensource/audio-hal/st-hal-ar-legacy
++            QCOM_REQUIRED_NAMESPACES += vendor/qcom/opensource/audio-hal/st-hal-ar-legacy
+             $(call soong_config_set,qtiaudio,legacy_headers_namespace,$(QCOM_SOONG_NAMESPACE))
+             $(call soong_config_set,qtiaudio,legacy_libarpal_namespace,$(QCOM_SOONG_NAMESPACE))
+         else
+-            PRODUCT_SOONG_NAMESPACES += vendor/qcom/opensource/audio-hal/st-hal-ar
++            QCOM_REQUIRED_NAMESPACES += vendor/qcom/opensource/audio-hal/st-hal-ar
+             $(call soong_config_set,qtiaudio,headers_namespace,$(QCOM_SOONG_NAMESPACE))
+             $(call soong_config_set,qtiaudio,libarpal_namespace,$(QCOM_SOONG_NAMESPACE))
+         endif
+@@ -471,13 +471,13 @@ endif
+ 
+ # Add thermal HAL to PRODUCT_SOONG_NAMESPACES
+ ifneq ($(filter $(LEGACY_UM_PLATFORMS),$(TARGET_BOARD_PLATFORM)),)
+-    PRODUCT_SOONG_NAMESPACES += hardware/qcom-caf/thermal-legacy-um
++    QCOM_REQUIRED_NAMESPACES += hardware/qcom-caf/thermal-legacy-um
+ else
+-    PRODUCT_SOONG_NAMESPACES += hardware/qcom-caf/thermal
++    QCOM_REQUIRED_NAMESPACES += hardware/qcom-caf/thermal
+ endif
+ 
+ # Add wlan to PRODUCT_SOONG_NAMESPACES
+-PRODUCT_SOONG_NAMESPACES += \
++QCOM_REQUIRED_NAMESPACES += \
+     hardware/qcom-caf/wlan \
+     hardware/qcom-caf/wlan/qcwcn
+ 
+@@ -491,3 +491,8 @@ BOARD_AVB_ODM_DLKM_ADD_HASHTREE_FOOTER_ARGS += --hash_algorithm sha256
+ BOARD_AVB_PRODUCT_ADD_HASHTREE_FOOTER_ARGS += --hash_algorithm sha256
+ BOARD_AVB_VENDOR_ADD_HASHTREE_FOOTER_ARGS += --hash_algorithm sha256
+ BOARD_AVB_VENDOR_DLKM_ADD_HASHTREE_FOOTER_ARGS += --hash_algorithm sha256
++
++# Product variables are read-only here, so the product must already list these.
++ifneq ($(strip $(filter-out $(PRODUCT_SOONG_NAMESPACES),$(QCOM_REQUIRED_NAMESPACES))),)
++$(error Missing PRODUCT_SOONG_NAMESPACES: $(filter-out $(PRODUCT_SOONG_NAMESPACES),$(QCOM_REQUIRED_NAMESPACES)))
++endif

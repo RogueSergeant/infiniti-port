@@ -1,0 +1,35 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: wlan: add this phone's Wi-Fi library as a choice
+
+GrapheneOS selects the Wi-Fi HAL library by chip name and only lists Pixel chips.
+
+Origin: ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2, compat.py (Apache-2.0)
+Licence: Apache-2.0 (Android.bp)
+---
+diff --git a/Android.bp b/Android.bp
+index 815591527e4632bea235156cff048dee97625614..b1c8f65f6467cfb01d90dccde31ea712758ab787 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -52,6 +52,7 @@ soong_config_string_variable {
+         "wcn7850",
+         "wcn7760",
+         "wcn8850",
++        "qcwcn_caf",
+     ],
+ }
+ 
+@@ -67,6 +68,14 @@ wifihal_qcom_defaults {
+     name: "libwifi-hal-qcom",
+     soong_config_variables: {
+         board_wlan_chip: {
++            qcwcn_caf: {
++                whole_static_libs: ["//hardware/qcom-caf/wlan/qcwcn:libwifi-hal-qcom"],
++                shared_libs: [
++                    "//hardware/qcom-caf/wlan:libcld80211",
++                    "libcrypto",
++                    "libpasn",
++                ],
++            },
+             wcn6740: {
+                 whole_static_libs: [
+                     "//hardware/qcom/wlan/wcn6740:libwifi-hal-qcom",

@@ -1,0 +1,15 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: remove an override of a module that does not exist here
+
+Licence: the same as the files it changes
+---
+diff --git a/aidl/Android.bp b/aidl/Android.bp
+index 4c0f0a0473a374608c563f83380e42b1a859e6c4..f0849b57603ceda1149682f1420545b688f7d70f 100644
+--- a/aidl/Android.bp
++++ b/aidl/Android.bp
+@@ -44,5 +44,4 @@ cc_binary {
+     recovery: true,
+     defaults: ["android.hardware.health-service.qti-defaults"],
+     init_rc: ["android.hardware.health-service.qti_recovery.rc"],
+-    overrides: ["charger.recovery"],
+ }
