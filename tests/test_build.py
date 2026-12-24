@@ -383,6 +383,18 @@ def test_old_kernel_is_not_collected_after_its_sources_changed(build, project, t
     assert build().returncode == 0
 
 
+def test_old_kernel_is_not_collected_after_a_new_build_stopped_early(build, project):
+    """build_full.sh can stop at its own first checks, before it forgets the old build."""
+    assert build().returncode == 0
+    (project / "kernel/patches/a.patch").write_text("changed")
+    script = project / "kernel/build_full.sh"
+    text = script.read_text()
+    script.write_text("exit 1\n")
+    assert build().returncode != 0
+    script.write_text(text)
+    assert kernel_runs(build("--collect-kernel"))[0] == "kernel A"
+
+
 def test_kernel_built_by_hand_is_not_collected(build):
     """Nothing says which patches it was built from."""
     (build.work / "kernel-src-A").mkdir(parents=True)

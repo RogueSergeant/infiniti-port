@@ -194,6 +194,7 @@ run_kernel() {
       fail "The kernel's patches or sources are not the ones this kernel was built from. Run this without --collect-kernel to build it again"
     option=--collect
   else
+    rm -f "$made/built" # first, so that the new inputs never describe an old build
     echo "$from" > "$made.inputs"
   fi
   bash "$repo/kernel/build_full.sh" "$1" "$made" "$work/kernel-$1" $option
