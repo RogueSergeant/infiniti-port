@@ -113,6 +113,7 @@ def check_final(top, lineage_lists, kernel):
     """Drivers inside the finished system: LineageOS's names and order, all present, all from our kernel build."""
     top, kernel = pathlib.Path(top), pathlib.Path(kernel)
     release = (kernel / "kernel.release").read_text().strip()
+    symbols = read_symvers(kernel / "Module.symvers")
     built = {canonical(p.name) for p in kernel.glob("modules/**/*.ko")}
     problems = []
     for folder, name, wanted in FINAL_LISTS:
@@ -125,11 +126,11 @@ def check_final(top, lineage_lists, kernel):
             problems.append(f"{folder}/{name}: drivers or load order differ from {wanted}")
         problems += [f"{folder}: {n} is missing" for n in names if not (top / folder / n).is_file()]
     for path in sorted(top.rglob("*.ko")):
-        magic = elf64.Elf(path.read_bytes()).modinfo().get("vermagic", [""])[0].split()
+        name = str(path.relative_to(top))
         if canonical(path.name) not in built:
-            problems.append(f"{path.relative_to(top)}: not from our kernel build")
-        elif magic[:1] != [release]:
-            problems.append(f"{path.relative_to(top)}: built for another kernel")
+            problems.append(f"{name}: not from our kernel build")
+        else:
+            problems += check_module(name, elf64.Elf(path.read_bytes()), release, symbols)
     if not list((top / "SYSTEM_DLKM").rglob("*.ko")):
         problems.append("SYSTEM_DLKM has no drivers")
     return problems

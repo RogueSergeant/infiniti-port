@@ -118,5 +118,13 @@ def test_final_drivers(release):
     (top / "SYSTEM_DLKM/lib/modules/bus.ko").write_bytes(rf.make_module("bus", release="6.12.69-stock"))
     (top / "VENDOR_DLKM/lib/modules/extra.ko").write_bytes(rf.make_module("extra"))
     found = "\n".join(cm.check_final(top, lists, kernel))
-    for text in ("load order differ", "touch-panel.ko is missing", "built for another kernel", "extra.ko: not from our kernel"):
+    for text in ("load order differ", "touch-panel.ko is missing", "bus.ko: built for 6.12.69-stock", "extra.ko: not from our kernel"):
         assert text in found
+
+
+def test_drivers_from_another_stage_in_the_final_system(release):
+    """Our kernel stages share a version and symbol names, so only the checksums tell their drivers apart."""
+    top, lists, kernel = release / "target", release / "lists", release / "kernel"
+    (top / "VENDOR_DLKM/lib/modules/touch-panel.ko").write_bytes(
+        rf.make_module("touch_panel", ["printk", "bus_read"], "bus", crcs={"printk": 0x99, "bus_read": 0x22}))
+    assert cm.check_final(top, lists, kernel) == ["VENDOR_DLKM/lib/modules/touch-panel.ko: checksum mismatch for printk"]

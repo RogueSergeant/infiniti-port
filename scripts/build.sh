@@ -230,6 +230,7 @@ sign_files() {
 run_check() {
   set_aside "$work/unpacked"
   mkdir "$work/unpacked"
+  rm -f "$work/report.json"
   unzip -q "$work/signed/target_files.zip" -d "$work/unpacked"
   python3 "$repo/scripts/check_release.py" "$work/unpacked" "$work/signed/ota.zip" --keys "$keys" \
     --avbtool "$src/external/avb/avbtool.py" --kernel "$work/kernel-C" --module-lists "$src/$common" --report "$work/report.json"
@@ -282,6 +283,10 @@ for stage in "${stages[@]}"; do
       *) ("run_$stage") > "$work/logs/$stage.log" 2>&1 ;;
     esac
     echo "$print" > "$work/state/$stage"
+    # Whatever uses this result must run again, even if the inputs look the same as before.
+    for later in "${stages[@]}"; do
+      [[ " $(needs "$later") " != *" $stage "* ]] || rm -f "$work/state/$later"
+    done
     echo "$stage: finished"
   fi
   [[ $stage != "$until" ]] || break
