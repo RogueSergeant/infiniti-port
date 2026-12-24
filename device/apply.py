@@ -205,7 +205,7 @@ def load_list(path):
 
 
 def read_driver(path):
-    """(drivers it names, symbols it needs, symbols it provides), read from a built .ko the way depmod does."""
+    """(drivers it needs, drivers it wants first, symbols it needs, symbols it provides), read from a built .ko."""
     data = path.read_bytes()
     try:
         if data[:6] != b"\x7fELF\x02\x01":
@@ -228,12 +228,13 @@ def read_driver(path):
                 provides.add(symbol.removeprefix("__ksymtab_"))
     except (ValueError, IndexError, struct.error) as error:
         raise ApplyError(f"cannot read driver {path.name}") from error
-    names = set()
+    depends, wants = set(), set()
     for line in info.decode(errors="replace").split("\0"):
         key, _, value = line.partition("=")
         if key in ("depends", "softdep", "weakdep"):
-            names |= {n for n in re.split(r"[,\s]+", value) if n and not n.endswith(":")}
-    return names, needs - {""}, provides
+            names = {module_name(n) for n in re.split(r"[,\s]+", value) if n and not n.endswith(":")}
+            (depends if key == "depends" else wants).update(names)
+    return depends, wants, needs - {""}, provides
 
 
 def module_name(name):
@@ -253,23 +254,34 @@ def read_excluded(path):
     return excluded
 
 
-def leave_out(files, lists, excluded):
+def leave_out(files, drivers, lists, excluded):
     """Remove the excluded drivers, or stop if something that stays wants one."""
     problems = []
     for place, names in lists.items():
         problems += [f"{n} is in the {place} load list" for n in names if n in excluded and excluded[n] != place]
         names[:] = [n for n in names if excluded.get(n) != place]
-    drivers = {name: read_driver(path) for name, path in files.items()}
-    gone = {name: drivers[name] for name in files if name in excluded}
-    for name, (named, needs, _) in drivers.items():
-        if name in gone:
-            continue
-        named = {module_name(n) for n in named}
-        problems += [f"{name} needs {other}" for other, (_, _, provides) in gone.items()
-                     if module_name(other) in named or needs & provides]
+    gone = {name: drivers[name][3] for name in files if name in excluded}
+    kept = set().union(*(drivers[name][3] for name in files if name not in gone))
+    for name in files.keys() - gone.keys():
+        depends, wants, needs, _ = drivers[name]
+        problems += [f"{name} needs {other}" for other, provides in gone.items()
+                     if module_name(other) in depends | wants or needs & (provides - kept)]
     if problems:
         raise ApplyError(f"drivers in exclude_drivers.txt are still wanted: {sorted(problems)}")
     return {name: path for name, path in files.items() if name not in gone}
+
+
+def check_reach(drivers, folders, first):
+    """Each driver's needs must be loaded by then, or be in a folder it can load from. first is what a normal start loads
+    from the ramdisk, which also holds drivers that only recovery loads."""
+    system, ramdisk, vendor = (set(folders[p]) for p in ("system_dlkm", "vendor_ramdisk", "vendor_dlkm"))
+    problems = []
+    for stage, names, reach in (("vendor_boot", first, first), ("recovery", ramdisk, ramdisk), ("system_dlkm", system, system),
+                                ("vendor_dlkm", vendor, vendor | system | first)):
+        found = {module_name(n) for n in reach}
+        problems += [f"{stage}: {n} needs {d}" for n in sorted(names) for d in sorted(drivers[n][0] - found)]
+    if problems:
+        raise ApplyError(f"drivers that could not load: {problems}")
 
 
 def sort_modules(kernel, excluded):
@@ -283,11 +295,14 @@ def sort_modules(kernel, excluded):
     absent = sorted({n for names in lists.values() for n in names} - files.keys())
     if absent:
         raise ApplyError(f"drivers listed but not built: {absent}")
-    files = leave_out(files, lists, excluded)
+    drivers = {name: read_driver(path) for name, path in files.items()}
+    files = leave_out(files, drivers, lists, excluded)
     system, ramdisk = set(lists["system_dlkm"]), {*lists["vendor_boot"], *lists["recovery"]}
     vendor = set(lists["vendor_dlkm"]) | (files.keys() - system - ramdisk)
-    return {place: {n: files[n] for n in sorted(names)}
-            for place, names in (("system_dlkm", system), ("vendor_ramdisk", ramdisk), ("vendor_dlkm", vendor))}
+    folders = {place: {n: files[n] for n in sorted(names)}
+               for place, names in (("system_dlkm", system), ("vendor_ramdisk", ramdisk), ("vendor_dlkm", vendor))}
+    check_reach(drivers, folders, set(lists["vendor_boot"]))
+    return folders
 
 
 def fresh(path):

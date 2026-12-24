@@ -42,11 +42,36 @@ If a bank app misbehaves, try these in order, one at a time:
 
 ### Drivers left out
 
-`exclude_drivers.txt` names 25 drivers that LineageOS's kernel rules build but the phone does not need, with a reason for each: four Qualcomm tests, and 21 files from Google's KUnit tests. `apply.py` leaves them out, and stops if a driver that stays depends on one, if one is in a load list we did not expect, or if a driver cannot be read. It compares the symbols and names inside the built drivers, as `depmod` does.
+`exclude_drivers.txt` names 26 drivers that LineageOS's kernel rules build but the phone does not need, with a reason for each: four Qualcomm tests, a second build of the video driver, and 21 files from Google's KUnit tests. `apply.py` leaves them out, and stops if a driver that stays depends on one, if one is in a load list we did not expect, or if a driver cannot be read. It compares the symbols and names inside the built drivers, as `depmod` does.
 
 - `ipclite_test` was in LineageOS's load list and its blocklist, so it never loaded. It is gone from the list. The blocklist line stays and does no harm.
 - `test-kit` stays. Despite its name, OnePlus's charging driver needs it.
-- Checked against the 561 drivers in the stock 17.0.2.301 `vendor_dlkm` and `system_dlkm`: nothing that stays needs one of these. Our own kernel's drivers do not exist yet, so the build repeats the check.
+- Checked against the 561 drivers in the stock 17.0.2.301 `vendor_dlkm` and `system_dlkm`: nothing that stays needs one of these. The records of the first full kernel build (run 51609200248, stage C) agree, by driver and by symbol. The build repeats the check on the real files.
+
+`apply.py` also stops if a driver needs one that is not loaded by then, or not in a partition it can load from. With the lists we use, no driver in the full build has that problem.
+
+### Drivers stock loads and we do not
+
+The build reads LineageOS's load lists in the device tree, not the ones the kernel build makes. A normal start loads 681 different drivers on stock and 563 on ours. 555 are the same, including `msm_video`. **No charging, display, audio, modem or camera driver is missing by name.** This compares names and the hardware listed in stock's device tree. It does not show that our versions work.
+
+| Stock only (126) | What we know |
+|---|---|
+| `atmel_mxt_ts`, `goodix_ts`, `st_fts`, `qts` | Touch drivers for other hardware or trusted touch. The `oplus_bsp_tp_*` and `oplus_bsp_synaptics_tcm2` touch drivers are the same as stock |
+| `qbt_handler`, `gpi` | No matching hardware found. Fingerprint uses `oplus_bsp_uff_fp_driver`, and `msm_gpi` does `gpi`'s job. Both load on stock and ours |
+| `ntc_switch`, `oplus_fan` | **Heat:** they switch temperature sensors and run a fan. None of the 16 hardware variants in stock's `dtbo` has either |
+| `cpufreq_bouncing` | **Heat:** OnePlus's extra control of how long the processor stays at top speed. The other heat drivers are the same. Watch the temperature under long loads |
+| `mem-offline` | Turns off unused memory to save power |
+| `oplus_bsp_dfr_pmic_watchdog` and other `oplus_bsp_dfr_*`, `storage_log`, `mtk_wdt` | Crash reports, logs and restarting after a freeze. The phone may need a long press of the power button if it hangs |
+| `oplus_bsp_zram_opt`, `oplus_bsp_mglru_opt`, `oplus_bsp_sched_*`, `oplus_bsp_geas_*`, `iolimit_pid` and similar | Speed tuning for memory, storage and apps |
+| `oplus_network_*`, `oplus_wifi*`, `oplus_connectivity_*` | Network tuning, and satellite messaging |
+| `oplus_icc_mcu` | **Unknown.** A small chip on this phone that OnePlus keeps with its network drivers. LineageOS lists the chip but does not build the driver |
+| `leds-qcom-lpg` | Red, green and blue light controller. The device tree describes one, but we do not know if the phone has a visible light. If it does, it will not work |
+| `stm_nfc_i2c`, `stm_st54se_gpio` | NFC and secure chip from ST. This phone's files are for NXP |
+| `inte`, `oplus_secure_guard_new` | OnePlus's own checks for a changed system |
+| The rest | OnePlus additions with no sign of hardware we need |
+
+- **Later start:** `bcl_soc`, which helps limit battery current, loads from `vendor_dlkm`. Stock loads it a little earlier, from the startup image.
+- **Ours only:** eight Google drivers from `system_dlkm`, such as `efivarfs` and `pstore_blk`. Google's list loads them and OnePlus's does not.
 
 ## What differs from LineageOS
 

@@ -7,6 +7,8 @@ seccam_test_driver.ko - Qualcomm test of the secure camera path. Stock does not 
 hdcp2p2_test.ko - Qualcomm test of screen copy protection. Stock does not ship it
 ipclite_test.ko vendor_dlkm Qualcomm test of messages between processors. LineageOS also blocks it from loading, and no stock driver needs it
 
+video.ko - A second build of msm_video.ko, which the load list and stock use. Only one of the two can load
+
 # Google's KUnit tests, with the test framework and helpers only they use. Stock ships them but never loads them.
 kunit.ko - The KUnit framework
 clk_kunit_helpers.ko - Helper for the clock tests
