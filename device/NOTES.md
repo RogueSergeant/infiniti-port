@@ -50,6 +50,8 @@ If a bank app misbehaves, try these in order, one at a time:
 
 `apply.py` also stops if a driver needs one that is not loaded by then, or not in a partition it can load from. With the lists we use, no driver in the full build has that problem.
 
+It checks the kernel folder's load lists, but Android uses the ones in the device tree. So `apply.py` also stops unless both hold the same names in the same order, apart from the drivers we leave out. `system_dlkm` has only one list, copied from the kernel folder.
+
 ### Drivers stock loads and we do not
 
 The build reads LineageOS's load lists in the device tree, not the ones the kernel build makes. A normal start loads 681 different drivers on stock and 563 on ours. 555 are the same, including `msm_video`. **No charging, display, audio, modem or camera driver is missing by name.** This compares names and the hardware listed in stock's device tree. It does not show that our versions work.
@@ -72,6 +74,9 @@ The build reads LineageOS's load lists in the device tree, not the ones the kern
 
 - **Later start:** `bcl_soc`, which helps limit battery current, loads from `vendor_dlkm`. Stock loads it a little earlier, from the startup image.
 - **Ours only:** eight Google drivers from `system_dlkm`, such as `efivarfs` and `pstore_blk`. Google's list loads them and OnePlus's does not.
+- **In no load list:** 51 more drivers ship in `vendor_dlkm`, as LineageOS does. Two are needed by listed drivers: `wcd937x_dlkm` (audio) and `qcom-spmi-wled` (camera).
+
+**At the first start,** compare the loaded drivers (`/proc/modules`) with stock's list and the table above. Explain anything else that is missing. Also check the log for `oplus_icc_mcu` or its chip, `icc_mcu_dev`, and watch the temperature under a long load, because `cpufreq_bouncing` is absent.
 
 ## What differs from LineageOS
 
