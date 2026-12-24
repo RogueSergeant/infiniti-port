@@ -34,7 +34,7 @@ def phone(tmp_path, monkeypatch):
             (blocks / f"{name}_{slot}").write_bytes(data + bytes(100))
     monkeypatch.setitem(read_phone.BASELINE, "stock_image_sizes", sizes)
     commands = {
-        "getprop": 'echo "value of $1"', "blockdev": 'wc -c < "$2" | tr -d " "', "lpdump": 'echo "  Name: system_a"; echo "  Secret: x"',
+        "getprop": 'case $1 in ro.boot.slot_suffix) echo _a;; *) echo "value of $1";; esac', "blockdev": 'wc -c < "$2" | tr -d " "', "lpdump": 'echo "  Name: system_a"; echo "  Secret: x"',
         "bootctl": 'case "$1 $2" in "get-snapshot-merge-status "*) echo none;; "is-slot-bootable 1") exit 1;; esac',
         "find": "echo /x/private-name.zip", "unzip": 'printf "version_name=17\\nforbid_ota=0\\nother=1\\n"',
         "su": f'echo "$@" >> {tmp_path}/su.log; case "$2" in id) echo "uid=0(root)";; sh) exec sh;; esac',
@@ -50,8 +50,15 @@ def phone(tmp_path, monkeypatch):
     return phone
 
 
-def read(phone):
-    read_phone.main()
+def read(phone, safe=True):
+    """main() must fail exactly when it is not safe to start the first install."""
+    if safe:
+        read_phone.main()
+    else:
+        with pytest.raises(SystemExit) as stop:
+            read_phone.main()
+        assert "Do not start the first install" in str(stop.value)
+        phone.stop = str(stop.value)
     return json.loads(phone.out.read_text())
 
 
@@ -88,10 +95,38 @@ def test_old_firmware_in_the_other_slot(phone, capsys):
     (phone.blocks / "xbl_b").write_bytes(b"QC_IMAGE_VERSION_STRING=BOOT.OLD-1")
     (phone.blocks / "xbl_config_b").write_bytes(xbl_config(2) + bytes(9))
     (phone.blocks / "tz_b").unlink()
-    result = read(phone)
+    result = read(phone, safe=False)
     assert set(result["differs_from_17.0.2.301"]["b"]) == {"abl", "xbl", "xbl_config"} and result["not_read"] == ["tz_b"]
     assert result["rollback_index"] == {"a": 0, "b": 2} and result["versions"]["xbl_b"] == "BOOT.OLD-1"
     assert "Slot b: 37 of 41" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("name,data,text", [
+    ("xbl_config_b", None, "xbl_config_b could not be read"), ("tz_a", None, "tz_a could not be read"),
+    ("abl_b", b"old", "slot b: abl is not 17.0.2.301"), ("modem_a", b"old", "slot a: modem is not 17.0.2.301"),
+    ("xbl_config_b", b"junk" * 200, "slot b: downgrade number could not be read"),
+])
+def test_first_install_must_not_start(phone, name, data, text):
+    path = phone.blocks / name
+    path.unlink()
+    if data:
+        path.write_bytes(data)
+    read(phone, safe=False)
+    assert text in phone.stop
+
+
+@pytest.mark.parametrize("current,a,b,safe", [("_a", 1, 0, False), ("_a", 0, 1, True), ("_b", 0, 1, False), ("_b", 1, 0, True), ("_a", 1, 1, True),
+                                              ("", 0, 0, False), ("_a", "unknown", 0, False)])
+def test_downgrade_number_of_the_slot_we_install_to(current, a, b, safe):
+    result = {"properties": {"ro.boot.slot_suffix": current}, "not_read": [], "rollback_index": {"a": a, "b": b},
+              "matches_17.0.2.301": {"a": read_phone.FIRMWARE, "b": read_phone.FIRMWARE}}
+    assert (read_phone.first_install_problems(result) == []) == safe
+
+
+def test_rooted_startup_image_does_not_matter(phone, capsys):
+    (phone.blocks / "boot_a").write_bytes(b"rooted")
+    read(phone)
+    assert "Slot check passed" in capsys.readouterr().out
 
 
 def test_real_firmware_layout_is_understood():

@@ -42,13 +42,13 @@ inputs() {
     verify) echo manifest/graphene.env manifest/infiniti.xml manifest/verify.py ;;
     emulator) echo manifest/graphene.env scripts/emulator_test.sh ;;
     kernel-*) echo kernel/build_full.sh kernel/sources.json kernel scripts/check_modules.py scripts/elf64.py ;;
-    system) echo device/apply.sh device patches hosts ;;
+    system) echo device/apply.sh device/lint_overlays.py device/lint_modules.py device patches hosts ;;
     lineage-sources) echo scripts/lineage_sources.xml scripts/lineage_vendor.xml ;;
     lineage-system) echo device/apply.sh device patches manifest/infiniti.xml ;;
-    lineage-check) echo scripts/check_ota.py scripts/check_avb.py scripts/sparse.py scripts/stock_baseline.json scripts/public_test_keys.json ;;
-    sign | lineage-sign) echo scripts/sign.sh scripts/sign_inside.sh scripts/sign_args.py scripts/check_keys.sh scripts/check_swap.sh ;;
-    check) echo scripts/check_release.py scripts/check_avb.py scripts/check_modules.py scripts/check_ota.py \
-      scripts/check_system.py scripts/sparse.py scripts/elf64.py scripts/stock_baseline.json scripts/public_test_keys.json ;;
+    sign | lineage-sign) echo scripts/sign.sh scripts/sign_inside.sh scripts/sign_args.py scripts/check_keys.sh scripts/check_swap.sh \
+      scripts/check_place.sh scripts/find_keys.py scripts/openssl_guard.sh ;;
+    check | lineage-check) echo scripts/check_release.py scripts/check_avb.py scripts/check_boot.py scripts/check_images.py \
+      scripts/check_modules.py scripts/check_ota.py scripts/check_report.py scripts/check_system.py scripts/sparse.py scripts/elf64.py scripts/stock_baseline.json scripts/public_test_keys.json ;;
   esac
 }
 
@@ -70,29 +70,40 @@ fingerprint() {
   read -ra files < <(inputs "$1" | tr '\n' ' ')
   {
     (cd "$repo" && find "${files[@]}" -type f -not -name '*.pyc' -print0 | LC_ALL=C sort -z | xargs -0 openssl dgst -sha256 -r)
-    [[ $1 != lineage-system ]] || echo "$variant"
+    [[ $1 != lineage-system && $1 != lineage-check ]] || echo "$variant"
     for need in $(needs "$1"); do cat "$work/state/$need" 2>/dev/null || echo "$need not done"; done
   } | openssl dgst -sha256 -r | cut -d' ' -f1
 }
 
 check_inputs() {
-  local stage file missing=0
+  local stage file seen=" " missing=0
   for stage in "${stages[@]}"; do
     for file in $(inputs "$stage"); do
+      [[ $seen != *" $file "* ]] || continue
+      seen+="$file "
       if [[ ! -e $repo/$file ]] || [[ -d $repo/$file && -z $(find "$repo/$file" -type f | head -1) ]]; then
         echo "$stage: $file is missing"
         missing=1
       elif [[ $file == *.sh ]]; then
         bash -n "$repo/$file" || missing=1
-      elif [[ $file == *.py ]]; then
-        python3 -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "$repo/$file" || { echo "$stage: $file is broken"; missing=1; }
-      elif [[ $file == *.json ]]; then
-        python3 -m json.tool "$repo/$file" >/dev/null || { echo "$stage: $file is broken"; missing=1; }
-      elif [[ $file == *.xml ]]; then
-        python3 -c 'import sys, xml.etree.ElementTree as e; e.parse(sys.argv[1])' "$repo/$file" 2>/dev/null || { echo "$stage: $file is broken"; missing=1; }
       fi
     done
   done
+  # shellcheck disable=SC2086
+  (cd "$repo" && python3 - $seen) <<'X' || missing=1
+import ast, json, pathlib, sys
+import xml.etree.ElementTree as ET
+readers = {".py": ast.parse, ".json": json.loads, ".xml": ET.fromstring}
+bad = 0
+for path in map(pathlib.Path, sys.argv[1:]):
+    if path.suffix in readers and path.is_file():
+        try:
+            readers[path.suffix](path.read_bytes())
+        except (SyntaxError, ValueError) as error:
+            print(f"{path} is broken: {error}")
+            bad = 1
+sys.exit(bad)
+X
   if [[ -z $lineage && -f $repo/manifest/graphene.env ]]; then
     grep -qE '^GRAPHENE_TAG=[0-9]{10}$' "$repo/manifest/graphene.env" || { echo "sources: GRAPHENE_TAG is not set properly"; missing=1; }
     grep -qE '^GRAPHENE_MANIFEST_COMMIT=[0-9a-f]{40}$' "$repo/manifest/graphene.env" || { echo "sources: GRAPHENE_MANIFEST_COMMIT is not set properly"; missing=1; }
@@ -176,6 +187,8 @@ run_kernel() {
 
 run_system() {
   bash "$repo/device/apply.sh" "$src" "$work/kernel-C"
+  python3 "$repo/device/lint_overlays.py" "$src"
+  python3 "$repo/device/lint_modules.py" "$src"
   package infiniti infiniti-cur-user "$work/unsigned"
 }
 
@@ -211,16 +224,21 @@ without() {
 
 run_lineage-system() {
   git -C "$src/$common" checkout -q -- BoardConfigCommon.mk
+  git -C "$src/vendor/lineage" checkout -q -- config/common.mk
   # Never package firmware such as abl and xbl, and keep verification on.
   bash "$repo/device/apply.sh" --firmware-only "$src"
   without '--flags 3' "$src/$common/BoardConfigCommon.mk"
+  # Otherwise recovery would also accept LineageOS's official installer, which writes abl and xbl.
+  without 'product/security/lineage$' "$src/vendor/lineage/config/common.mk"
   package lineage_infiniti "lineage_infiniti-cp2a-$variant" "$work/lineage-unsigned"
 }
 
-run_sign() { sign_files unsigned signed; }
-run_lineage-sign() { sign_files lineage-unsigned lineage-signed; }
+run_sign() { sign_files unsigned signed report.json; }
+run_lineage-sign() { sign_files lineage-unsigned lineage-signed lineage-report.json; }
 
 sign_files() {
+  # The old report is about older files, so it must not outlive them, even if signing fails.
+  rm -f "$work/$3"
   [[ -n ${KEY_PASSPHRASE:-} ]] || { read -rsp "Key passphrase: " KEY_PASSPHRASE; echo; export KEY_PASSPHRASE; }
   bash "$repo/scripts/check_keys.sh" "$keys"
   set_aside "$work/$2"
@@ -232,7 +250,7 @@ run_check() {
   mkdir "$work/unpacked"
   rm -f "$work/report.json"
   unzip -q "$work/signed/target_files.zip" -d "$work/unpacked"
-  python3 "$repo/scripts/check_release.py" "$work/unpacked" "$work/signed/ota.zip" --keys "$keys" \
+  python3 "$repo/scripts/check_release.py" "$work/unpacked" "$work/signed" --keys "$keys" \
     --avbtool "$src/external/avb/avbtool.py" --kernel "$work/kernel-C" --module-lists "$src/$common" --report "$work/report.json"
 }
 
@@ -240,9 +258,9 @@ run_lineage-check() {
   set_aside "$work/lineage-unpacked"
   mkdir "$work/lineage-unpacked"
   unzip -q "$work/lineage-signed/target_files.zip" -d "$work/lineage-unpacked"
-  grep -qx "ro.build.type=$variant" "$work/lineage-unpacked/SYSTEM/build.prop" || fail "This is not a $variant build"
-  python3 "$repo/scripts/check_ota.py" "$work/lineage-signed/ota.zip" "$work/lineage-unpacked/IMAGES" "$keys/releasekey.x509.pem"
-  python3 "$repo/scripts/check_avb.py" "$work/lineage-unpacked/IMAGES" "$src/external/avb/avbtool.py" "$keys/avb_pkmd.bin"
+  rm -f "$work/lineage-report.json"
+  python3 "$repo/scripts/check_release.py" "$work/lineage-unpacked" "$work/lineage-signed" --keys "$keys" --lineage "$variant" \
+    --avbtool "$src/external/avb/avbtool.py" --module-lists "$src/$common" --report "$work/lineage-report.json"
 }
 
 # Keep one older copy instead of deleting results.
@@ -252,6 +270,8 @@ set_aside() {
   mv "$1" "$1.old"
 }
 
+source "$repo/scripts/check_place.sh"
+keys_apart "$keys" "$repo" "$work"
 check_inputs || fail "Some inputs are missing or broken"
 if [[ $dry ]]; then
   for stage in "${stages[@]}"; do

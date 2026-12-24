@@ -7,8 +7,10 @@ EXPECTED_DIR may hold modules.load.<place> files whose names and order must matc
 """
 import collections
 import pathlib
+import re
 import sys
 
+import check_boot
 import elf64
 
 # What is already loaded, or loadable, when each list runs.
@@ -110,12 +112,20 @@ FINAL_LISTS = (("VENDOR_DLKM/lib/modules", "modules.load", "modules.load"),
 
 
 def check_final(top, lineage_lists, kernel):
-    """Drivers inside the finished system: LineageOS's names and order, all present, all from our kernel build."""
-    top, kernel = pathlib.Path(top), pathlib.Path(kernel)
-    release = (kernel / "kernel.release").read_text().strip()
-    symbols = read_symvers(kernel / "Module.symvers")
-    built = {canonical(p.name) for p in kernel.glob("modules/**/*.ko")}
-    problems = []
+    """Drivers inside the finished system: LineageOS's names and order, all present, all from our kernel build.
+    LineageOS's own build has no kernel folder. Its drivers must at least match each other and the kernel in boot.img."""
+    top = pathlib.Path(top)
+    if kernel:
+        kernel = pathlib.Path(kernel)
+        release = (kernel / "kernel.release").read_text().strip()
+        symbols = read_symvers(kernel / "Module.symvers")
+        built = {canonical(p.name) for p in kernel.glob("modules/**/*.ko")}
+    else:
+        try:
+            release = re.search(rb"Linux version (\d\S*) \(", check_boot.read_kernel(top / "IMAGES/boot.img"))[1].decode()
+        except (OSError, ValueError, TypeError) as error:
+            return [f"cannot read the kernel version in boot.img: {error}"]
+    problems, sums = [], {}
     for folder, name, wanted in FINAL_LISTS:
         path = top / folder / name
         if not path.is_file():
@@ -127,10 +137,17 @@ def check_final(top, lineage_lists, kernel):
         problems += [f"{folder}: {n} is missing" for n in names if not (top / folder / n).is_file()]
     for path in sorted(top.rglob("*.ko")):
         name = str(path.relative_to(top))
-        if canonical(path.name) not in built:
+        module = elf64.Elf(path.read_bytes())
+        if not kernel:
+            if module.modinfo().get("vermagic", [""])[0].split()[:1] != [release]:
+                problems.append(f"{name}: not built for {release}, the kernel in boot.img")
+            for symbol, crc in module.versions().items():
+                if sums.setdefault(symbol, crc) != crc:
+                    problems.append(f"{name}: expects a different {symbol} from the other drivers")
+        elif canonical(path.name) not in built:
             problems.append(f"{name}: not from our kernel build")
         else:
-            problems += check_module(name, elf64.Elf(path.read_bytes()), release, symbols)
+            problems += check_module(name, module, release, symbols)
     if not list((top / "SYSTEM_DLKM").rglob("*.ko")):
         problems.append("SYSTEM_DLKM has no drivers")
     return problems

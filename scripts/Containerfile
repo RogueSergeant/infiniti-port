@@ -1,5 +1,11 @@
-FROM docker.io/library/ubuntu:24.04
-RUN apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-    bc bison build-essential ca-certificates cpio curl diffutils flex fontconfig fonts-dejavu-core git git-lfs gnupg \
+# ubuntu:24.04 on 24 December 2026, with every package as it was on that day.
+FROM docker.io/library/ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
+RUN sed -i 's|^URIs:.*|URIs: https://snapshot.ubuntu.com/ubuntu/20261224T000000Z|' /etc/apt/sources.list.d/ubuntu.sources
+# The image has no certificates yet, so this one step cannot check the server's. Ubuntu's signature on the packages is still checked.
+RUN apt-get -o Acquire::https::Verify-Peer=false update && \
+    apt-get -o Acquire::https::Verify-Peer=false install -y --no-install-recommends ca-certificates
+RUN apt-get -o APT::Update::Error-Mode=any update && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+    bc bison build-essential cpio curl diffutils flex fontconfig fonts-dejavu-core git git-lfs gnupg \
     hostname kmod libelf-dev libfreetype6 libgl1 libpulse0 libssl-dev libx11-6 libxcb-cursor0 lz4 openjdk-21-jre-headless \
-    openssh-client openssl python3 python3-venv repo rsync unzip xz-utils zip zstd
+    openssh-client openssl python3 python3-venv repo rsync unzip xz-utils zip zstd && \
+    dpkg-query -W > /etc/infiniti-packages.txt

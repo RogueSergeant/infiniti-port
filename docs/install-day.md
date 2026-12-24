@@ -14,6 +14,8 @@
 
 There is no dependable rescue if the phone can no longer reach its bootloader screen. The low-level (EDL) tools need a OnePlus-signed file we do not have.
 
+Even when everything works, this is less protected than GrapheneOS on a Pixel. [Most of its kernel protections are missing](../kernel/HARDENING.md), and the bootloader stays unlocked.
+
 ## Two questions to settle first
 
 **1. The other slot probably holds old firmware.** The phone keeps two copies of everything, A and B. OxygenOS 17 runs from A. B was last used by OxygenOS 16, and an update package installs to B. **Do not install until B is known to hold 17.0.2.301.** The recommended way to get there is in [slots.md](slots.md).
@@ -35,24 +37,33 @@ Without this trial, the first real test of our kernel is starting recovery in st
 1. 📱 **Bank test.** Put the stock kernel back, confirm root is gone, and use Starling and Virgin Money Credit Card, ideally for two weeks. If either fails, stop. This should not wipe anything.
 2. 📱 **Full backup**, with a test restore. Check Ente, WhatsApp, Signal and Proton Authenticator from another device.
 3. 📱 Save `persist`, `modemst1`, `modemst2`, `fsg` and `fsc`, encrypted. They are unique to this phone. This only reads them.
-4. Have a spare phone for calls and login codes, and ask your network how to move the eSIM.
-5. 📱 Remove your Google account, so the phone does not ask for it after the wipe.
-6. Copy `payload.bin`, the stock images and our signed files to Bazzite. Then check the way back is complete:
+4. 📱 **Required: the slot check.** Run the [phone check](phone-check.md) while OxygenOS still works. It must say `Slot check passed`. **If it fails, or cannot read either slot, do not start.**
+
+   Why: our package checks for older firmware in the other slot while it installs, and stops if it finds any. On the first install, that stop comes after OxygenOS's starting partitions have been replaced, so OxygenOS probably won't start.
+5. Have a spare phone for calls and login codes, and ask your network how to move the eSIM.
+6. 📱 Remove your Google account, so the phone does not ask for it after the wipe.
+7. Copy `payload.bin`, the stock images and our signed files to Bazzite. Then check the way back is complete:
 
    ```
    python3 scripts/check_ota.py --stock payload.bin images
    ```
 
    It must say that all images match. On the Mac's copy it does.
-7. Use Bazzite and a cable for everything below. Large transfers from the Mac failed in July.
+8. Use Bazzite and a cable for everything below. Large transfers from the Mac failed in July.
 
 ## Install
 
-Unpack `images.zip`. Use the files from the build that passed every check. Charge the phone above 60%.
+Charge the phone above 60%. Unpack `images.zip` into a new, empty folder called `images`. Then, just before flashing, check that these are the files that passed:
+
+```
+python3 scripts/check_report.py report.json signed images
+```
+
+It must say `Every check passed` and `Build: ours`. For the LineageOS test, use `lineage-report.json`, `lineage-signed` and its own unpacked images, and look for `Build: LineageOS user`. **If it says `Do not install`, stop.**
 
 1. 📱 Restart to the bootloader (`adb reboot bootloader`). Run `fastboot getvar current-slot` and write down the answer.
 2. 📱 **Prove we can restore first.** Flash the stock `boot`, start OxygenOS, and check that it works. Go no further if this fails.
-3. 📱🧨 **LineageOS test.** Do steps 4 to 8 below with the files from `lineage-signed`, then check calls, Wi-Fi, cameras, fingerprint and charging. Then try Starling and Virgin Money Credit Card, but only on a `user` build. **This deletes everything on the phone.** Use only a build that passed `lineage-check`. If you are using the fallback, skip this step.
+3. 📱🧨 **LineageOS test.** Do steps 4 to 8 below with the files from `lineage-signed`, then check calls, Wi-Fi, cameras, fingerprint and charging. Then try Starling and Virgin Money Credit Card, but only on a `user` build. **This deletes everything on the phone.** Use only files that `check_report.py` confirms. If you are using the fallback, skip this step.
 
    **Proposed plan change, waiting for your approval:** a bank failure here does not mean our build would fail, so write it down and carry on to step 4. The approved plan says to go back to OxygenOS. [lineageos.md](lineageos.md) explains why.
 
@@ -67,7 +78,23 @@ Unpack `images.zip`. Use the files from the build that passed every check. Charg
 5. 📱 Choose recovery with the volume keys. **If it does not start, stop and use "The way back".**
 6. 📱🧨 In recovery choose **Factory reset**, then **Format data**. **This deletes everything on the phone.**
 7. 📱 Choose **Apply update**, then **Apply from ADB**, and run `adb sideload ota.zip`. Recovery must accept it without a signature warning.
+
+   **If the install stops with an error, do not restart into it.** Choose **View recovery logs** and compare them with the table below. The phone has not switched slot and recovery should still work, but OxygenOS will probably not start. Use "The way back".
 8. 📱 Restart. The first start can take several minutes. An orange warning about the unlocked bootloader is normal. If nothing changes after 15 minutes, or the phone gets hot, turn it off and use "The way back".
+
+### What the anti-rollback check says
+
+In recovery, use **View recovery logs**. For later updates, use `logcat -s update_engine`. The lines follow `Subprocess output:`.
+
+| Line | Meaning |
+|---|---|
+| `arb_current: X, arb_target: Y, target_slot: Z`, then `anti-rollback check passed` | It worked. Slot 0 is A, 1 is B |
+| `update stopped: the firmware in the target slot is older than the current one` | **Do not force it.** That slot needs matching firmware first |
+| `update stopped: cannot open or read` ... `Permission denied` | Our SELinux rule is not working |
+| Any other `update stopped:` | That slot's `xbl_config` could not be read or understood |
+| None of these | The check did not run. **Do not restart into the update** |
+
+A stopped update shows as error 5 (`kPostinstallRunnerError`). This comes from the source code and has not been seen on a phone.
 
 ## Test, in this order
 
@@ -78,7 +105,9 @@ Unpack `images.zip`. Use the files from the build that passed every check. Charg
 5. Ads blocked with the VPN on, and nothing leaking with it off
 6. One of our own updates
 
-These tests are on our own build. **Go back if** either bank fails, emergency calling cannot be confirmed, encryption or charging fails, SELinux would have to be weakened, or the phone keeps restarting.
+**If a bank app fails, try it again without the ad list before deciding anything.** The list blocks some services that apps can use for fraud checks and messages, such as Braze and possibly Sift and Forter. The list is built into the system, so the surest way is an update of ours built without it, which does not wipe the phone. `build.sh` has no switch for that yet, so prepare it before the day. If the app works without the list, the list is the problem, not the build.
+
+These tests are on our own build. **Go back if** either bank still fails without the ad list, emergency calling cannot be confirmed, encryption or charging fails, SELinux would have to be weakened, or the phone keeps restarting.
 
 ## The way back to OxygenOS 17.0.2.301
 

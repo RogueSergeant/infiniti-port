@@ -8,6 +8,7 @@ import pytest
 
 import release_files as rf
 import check_system
+import find_keys
 import sign_args
 
 IMAGE = "infiniti-sign-test"
@@ -22,14 +23,23 @@ name="com.oplus.apex" public_key="PRESIGNED" private_key="PRESIGNED" container_c
 
 
 def script(name, *args, passphrase=rf.PASSPHRASE, **env):
-    return subprocess.run(["bash", rf.ROOT / "scripts" / name, *args], capture_output=True, text=True,
+    return subprocess.run(["bash", rf.ROOT / "scripts" / name, *args], capture_output=True, text=True, timeout=300,
                           env={**os.environ, "KEY_PASSPHRASE": passphrase, **env})
 
 
 @pytest.fixture(scope="module")
-def made_keys(tmp_path_factory, avbtool):
+def work(tmp_path_factory, avbtool):
+    """A build folder with only the one file that key creation needs."""
+    folder = tmp_path_factory.mktemp("work") / "build"
+    (folder / "grapheneos/external/avb").mkdir(parents=True)
+    shutil.copy(avbtool, folder / "grapheneos/external/avb")
+    return folder
+
+
+@pytest.fixture(scope="module")
+def made_keys(tmp_path_factory, work):
     folder = tmp_path_factory.mktemp("made") / "keys"
-    result = script("make_keys.sh", folder, avbtool)
+    result = script("make_keys.sh", folder, work)
     assert result.returncode == 0, result.stderr
     return folder
 
@@ -50,14 +60,14 @@ def test_new_keys_are_complete_encrypted_and_private(made_keys):
     assert len(certificates) == len(rf.KEY_NAMES)
 
 
-def test_keys_are_never_overwritten(made_keys, avbtool):
+def test_keys_are_never_overwritten(made_keys, work):
     before = (made_keys / "SHA256SUMS").read_text()
-    assert script("make_keys.sh", made_keys, avbtool).returncode != 0
+    assert script("make_keys.sh", made_keys, work).returncode != 0
     assert (made_keys / "SHA256SUMS").read_text() == before
 
 
-def test_short_passphrase_refused(tmp_path, avbtool):
-    assert "16 characters" in script("make_keys.sh", tmp_path / "k", avbtool, passphrase="short").stderr
+def test_short_passphrase_refused(tmp_path, work):
+    assert "16 characters" in script("make_keys.sh", tmp_path / "k", work, passphrase="short").stderr
     assert not (tmp_path / "k").exists()
 
 
@@ -112,52 +122,191 @@ def image():
     return IMAGE
 
 
+TOOLS = {
+    "sign_target_files_apks": """#!/bin/bash
+openssl pkcs8 -inform DER -nocrypt -in /dev/shm/keys/platform.pk8 -out /dev/null || exit 1
+(exec 3<>/dev/tcp/1.1.1.1/443) 2>/dev/null && exit 1
+[ -z "${KEY_PASSPHRASE:-}" ] || exit 1
+[ "$(ulimit -c)" = 0 ] || exit 1
+printf "%s\\n" "$@" > "${@: -1}"
+""",
+    "img_from_target_files": '#!/bin/bash\ncp "$1" "$2"\n',
+    # The same steps as the real tool, using its real signing code.
+    "ota_from_target_files": """#!/usr/bin/env python3
+import sys, zipfile
+sys.path.insert(0, "/work/otatools/releasetools")
+import common, payload_signer
+options = common.OPTIONS
+target, out = common.ParseOptions(sys.argv[1:], "", extra_opts="k:", extra_option_handler=[payload_signer.signer_options])
+options.key_passwords = common.GetKeyPasswords([options.package_key])
+signer = payload_signer.PayloadSigner(options.package_key, options.private_key_suffix, options.key_passwords[options.package_key],
+                                      options.payload_signer)
+signed = signer.SignPayload(target)
+with zipfile.ZipFile(out, "w") as z:
+    z.write(signed, "payload.bin")
+    z.writestr("size", str(signer.maximum_signature_size))
+common.Cleanup()
+""",
+    # Not the real program. It also searches the drive at every call, while the real code's temporary files still exist.
+    "delta_generator": """#!/usr/bin/env python3
+import hashlib, pathlib, subprocess, sys
+args = dict(a[2:].split("=", 1) for a in sys.argv[1:])
+search = subprocess.run(["python3", "/scripts/find_keys.py", "/dev/shm/keys", "/work", "/out"], capture_output=True, text=True)
+with open("/out/during.log", "a") as f:
+    f.write(f"searched\\n{search.stderr}")
+if "out_maximum_signature_size_file" in args:
+    pathlib.Path(args["out_maximum_signature_size_file"]).write_text("512")
+    sys.exit()
+data = pathlib.Path(args["in_file"]).read_bytes()
+for name in ("out_hash_file", "out_metadata_hash_file"):
+    if name in args:
+        pathlib.Path(args[name]).write_bytes(hashlib.sha256(data + name.encode()).digest())
+if "out_file" in args:
+    pathlib.Path(args["out_file"]).write_bytes(pathlib.Path(args["payload_signature_file"]).read_bytes())
+""",
+}
+
+
 @pytest.fixture
 def signing(made_keys):
-    """A build whose signing tools are stand-ins that report what they were given."""
+    """A build whose heavy signing tools are stand-ins, around Android's real update-signing code."""
+    tools = rf.get_release_tools()
     # Under the project folder, because the Mac's container system can only see the home folder.
-    (rf.ROOT / "work").mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(dir=rf.ROOT / "work") as tmp:
         tmp = rf.pathlib.Path(tmp).resolve()
-        (tmp / "build").mkdir()
+        (tmp / "work/build").mkdir(parents=True)
         shutil.copytree(made_keys, tmp / "keys")
         # A copy of the project, so the keys are outside it as they must be.
         shutil.copytree(rf.ROOT / "scripts", tmp / "project/scripts", ignore=shutil.ignore_patterns("__pycache__"))
-        with zipfile.ZipFile(tmp / "build/target_files.zip", "w") as z:
+        with zipfile.ZipFile(tmp / "work/build/target_files.zip", "w") as z:
             z.writestr("META/apkcerts.txt", APKCERTS)
             z.writestr("META/apexkeys.txt", APEXKEYS)
-        tools = {
-            "sign_target_files_apks": 'openssl pkcs8 -inform DER -nocrypt -in /dev/shm/keys/platform.pk8 -out /dev/null || exit 1\n'
-                                      '(exec 3<>/dev/tcp/1.1.1.1/443) 2>/dev/null && exit 1\n'
-                                      '[ -z "${KEY_PASSPHRASE:-}" ] || exit 1\n'
-                                      'printf "%s\\n" "$@" > "${@: -1}"',
-            "ota_from_target_files": 'printf "%s\\n" "$@" > "${@: -1}"', "img_from_target_files": 'cp "$1" "$2"'}
-        with zipfile.ZipFile(tmp / "build/otatools.zip", "w") as z:
-            for name, body in tools.items():
-                info = zipfile.ZipInfo(f"bin/{name}")
-                info.create_system, info.external_attr = 3, 0o755 << 16
-                z.writestr(info, "#!/bin/bash\n" + body + "\n")
+        make_tools(tmp, TOOLS, tools)
         yield tmp
 
 
+def make_tools(tmp, programs, tools=None):
+    tools = tools or rf.get_release_tools()
+    with zipfile.ZipFile(tmp / "work/build/otatools.zip", "w") as z:
+        for name, text in programs.items():
+            info = zipfile.ZipInfo(f"bin/{name}")
+            info.create_system, info.external_attr = 3, 0o755 << 16
+            z.writestr(info, text)
+        for path in tools.glob("*.py"):
+            z.write(path, f"releasetools/{path.name}")
+
+
 def sign(signing, image, **options):
-    return script(signing / "project/scripts/sign.sh", signing / "build", signing / "keys", signing / "out", ENGINE="docker", IMAGE=image, **options)
+    return script(signing / "project/scripts/sign.sh", signing / "work/build", signing / "keys", signing / "work/out", ENGINE="docker", IMAGE=image, **options)
+
+
+def unlocked(folder):
+    """What to look for, opened in this test's memory only."""
+    keys = {}
+    for path in [*folder.glob("*.pk8"), folder / "avb.pem"]:
+        form = "DER" if path.suffix == ".pk8" else "PEM"
+        der = rf.run("openssl", "pkey", "-inform", form, "-in", path, "-passin", f"pass:{rf.PASSPHRASE}", "-outform", "DER")
+        keys.update({p: path.name for p in find_keys.primes(der)})
+    assert len(keys) == 20
+    return keys
+
+
+def left(signing):
+    return sorted(p.name for p in (signing / "work").iterdir())
+
+
+def change(path, old, new):
+    text = path.read_text()
+    assert text.count(old) == 1
+    path.write_text(text.replace(old, new))
 
 
 def test_signing_in_a_container_without_network(signing, image):
     result = sign(signing, image)
     assert result.returncode == 0, result.stderr
-    assert sorted(p.name for p in (signing / "out").iterdir()) == ["images.zip", "ota.zip", "target_files.zip"]
-    args = (signing / "out/target_files.zip").read_text().splitlines()
-    assert "com.android.wifi.apex=/dev/shm/keys/releasekey" in args
-    assert (signing / "out/ota.zip").read_text().splitlines()[:2] == ["-k", "/dev/shm/keys/releasekey"]
-    assert sorted(p.name for p in signing.iterdir()) == ["build", "keys", "out", "project"]
+    out = signing / "work/out"
+    assert sorted(p.name for p in out.iterdir()) == ["during.log", "images.zip", "ota.zip", "target_files.zip"]
+    assert "com.android.wifi.apex=/dev/shm/keys/releasekey" in (out / "target_files.zip").read_text().splitlines()
+    assert left(signing) == ["build", "out"]
+    # Searched at each of the two calls, and nothing was found, then or now.
+    assert (out / "during.log").read_text() == "searched\n" * 2
+    assert find_keys.scan([signing], unlocked(signing / "keys")) == []
+
+
+def test_real_update_signing_code_makes_a_valid_signature(signing, image, tmp_path):
+    assert sign(signing, image).returncode == 0
+    with zipfile.ZipFile(signing / "work/out/ota.zip") as z:
+        assert z.read("size") == b"512"
+        (tmp_path / "signature").write_bytes(z.read("payload.bin"))
+    data = (signing / "work/out/target_files.zip").read_bytes() + b"out_hash_file"
+    (tmp_path / "digest").write_bytes(rf.hashlib.sha256(data).digest())
+    rf.run("openssl", "pkeyutl", "-verify", "-certin", "-inkey", signing / "keys/releasekey.x509.pem", "-in", tmp_path / "digest",
+           "-sigfile", tmp_path / "signature", "-pkeyopt", "digest:sha256")
+
+
+def use_the_old_command(signing):
+    change(signing / "project/scripts/sign_inside.sh", """--payload_signer openssl \\
+  --payload_signer_args "pkeyutl -sign -inkey $open/releasekey.pem -pkeyopt digest:sha256" \\
+  --payload_signer_maximum_signature_size 512""", "")
+
+
+def test_the_old_command_did_leak_and_the_search_sees_it(signing, image):
+    """Without either protection, the real code writes the release key to the drive for a moment."""
+    use_the_old_command(signing)
+    change(signing / "project/scripts/sign_inside.sh", "install -m 755 /scripts/openssl_guard.sh bin/openssl", "")
+    assert sign(signing, image).returncode == 0
+    found = (signing / "work/out/during.log").read_text()
+    assert "/work/key-" in found and "contains the unlocked key releasekey" in found
+
+
+@pytest.mark.parametrize("own", [False, True])
+def test_the_guard_stops_the_old_command(signing, image, own):
+    """Also when the build brings its own openssl, which its tools would use first."""
+    use_the_old_command(signing)
+    if own:
+        make_tools(signing, {**TOOLS, "openssl": '#!/bin/sh\nexec /usr/bin/openssl "$@"\n'})
+    result = sign(signing, image)
+    assert result.returncode != 0 and "Refused: openssl pkcs8 would write a private key to /work/key-" in result.stderr + result.stdout
+    assert left(signing) == ["build"]
+
+
+@pytest.mark.parametrize("leak", [
+    "cp /dev/shm/keys/platform.pk8 /work/x", "cat /dev/shm/keys/avb.pem > /out/x", "mkdir /work/d; (echo log; cat /dev/shm/keys/releasekey.pem) > /work/d/log",
+    "python3 -m zipfile -c /out/x.zip /dev/shm/keys/media.pk8", "cp /dev/shm/keys/nfc.pk8 /work/x; exit 1",
+])
+def test_a_leaked_key_stops_signing(signing, image, leak):
+    make_tools(signing, {**TOOLS, "img_from_target_files": f"#!/bin/bash\n{leak}\ncp \"$1\" \"$2\"\n"})
+    result = sign(signing, image)
+    assert result.returncode != 0 and "Do not use these keys again" in result.stderr and "contains the unlocked key" in result.stderr
+    assert left(signing) == ["build"]
+
+
+def test_search_finds_every_form_of_a_key(keys, tmp_path):
+    folder = tmp_path / "unlocked"
+    folder.mkdir()
+    shutil.copy(keys / "avb.pem", folder)
+    wanted = find_keys.load(folder)
+    forms = tmp_path / "forms"
+    forms.mkdir()
+    for name, args in {"pkcs8.der": ["pkcs8", "-topk8", "-nocrypt", "-outform", "DER"], "pkcs8.pem": ["pkcs8", "-topk8", "-nocrypt"],
+                       "pkcs1.der": ["rsa", "-traditional", "-outform", "DER"], "pkcs1.pem": ["rsa", "-traditional"]}.items():
+        rf.run("openssl", *args, "-in", keys / "avb.pem", "-out", forms / name)
+    (forms / "deep").write_bytes(bytes(find_keys.CHUNK - 700) + (forms / "pkcs8.der").read_bytes())
+    assert len(find_keys.scan([forms], wanted)) == 5
+    safe = tmp_path / "safe"
+    safe.mkdir()
+    rf.run("openssl", "pkcs8", "-topk8", "-in", keys / "avb.pem", "-passout", "pass:x", "-out", safe / "encrypted.pem")
+    rf.run("openssl", "genrsa", "-out", safe / "another.pem", "2048")
+    shutil.copy(keys / "releasekey.x509.pem", safe)
+    assert find_keys.scan([safe], wanted) == []
+    with pytest.raises(ValueError):
+        find_keys.load(safe / "none")
 
 
 def test_wrong_passphrase_leaves_nothing(signing, image):
     result = sign(signing, image, passphrase="not the right passphrase")
     assert result.returncode != 0 and "Wrong passphrase" in result.stderr
-    assert sorted(p.name for p in signing.iterdir()) == ["build", "keys", "project"]
+    assert left(signing) == ["build"]
 
 
 def test_refuses_a_network(signing, image):
@@ -167,19 +316,56 @@ def test_refuses_a_network(signing, image):
     assert result.returncode != 0 and "has network access" in result.stderr
 
 
+def test_container_keeps_no_log_or_crash_dump(signing):
+    (signing / "engine").write_text(f'#!/bin/sh\necho "$@" > {signing}/command\nexit 1\n')
+    (signing / "engine").chmod(0o755)
+    script(signing / "project/scripts/sign.sh", signing / "work/build", signing / "keys", signing / "work/out", ENGINE=str(signing / "engine"))
+    command = (signing / "command").read_text()
+    for option in ("--network none", "--read-only", "--log-driver none", "--ulimit core=0:0", "--rm"):
+        assert option in command
+    assert rf.PASSPHRASE not in command
+
+
 def test_existing_output_and_missing_input_are_refused(signing):
-    (signing / "out").mkdir()
+    (signing / "work/out").mkdir()
     assert "already exists" in sign(signing, "none").stderr
-    (signing / "out").rmdir()
-    (signing / "build/otatools.zip").unlink()
+    (signing / "work/out").rmdir()
+    (signing / "work/build/otatools.zip").unlink()
     assert "otatools.zip is missing" in sign(signing, "none").stderr
 
 
-@pytest.mark.parametrize("place", ["build", "project"])
-def test_keys_inside_the_project_are_refused(signing, place):
-    shutil.move(signing / "keys", signing / place / "keys")
-    result = script(signing / "project/scripts/sign.sh", signing / "build", signing / place / "keys", signing / "out", ENGINE="docker")
+@pytest.mark.parametrize("place", ["work/build", "work", "work/home", "project"])
+def test_keys_near_the_build_or_project_are_refused(signing, work, place):
+    folder = signing / place / "keys"
+    folder.parent.mkdir(exist_ok=True)
+    shutil.move(signing / "keys", folder)
+    (signing / "link").symlink_to(folder)
+    (signing / "parent").symlink_to(folder.parent)
+    for path in (folder, signing / "link", signing / "parent/keys"):
+        result = script(signing / "project/scripts/sign.sh", signing / "work/build", path, signing / "work/out", ENGINE="false")
+        assert result.returncode != 0 and "Keep the keys outside" in result.stderr
+    # Making new ones there is refused as well, including one level further down a folder that does not exist yet.
+    shutil.copytree(work / "grapheneos", signing / "work/grapheneos")
+    for path in (folder.parent / "new", folder.parent / "a/b/new", signing / "parent/new"):
+        result = script(signing / "project/scripts/make_keys.sh", path, signing / "work")
+        assert result.returncode != 0 and "Keep the keys outside" in result.stderr and not path.exists()
+
+
+def test_a_build_inside_the_keys_folder_is_refused(signing):
+    (signing / "keys/deep").mkdir()
+    shutil.move(signing / "work", signing / "keys/deep/work")
+    result = script(signing / "project/scripts/sign.sh", signing / "keys/deep/work/build", signing / "keys", signing / "keys/deep/work/out", ENGINE="false")
     assert "Keep the keys outside" in result.stderr
+
+
+@pytest.mark.parametrize("breakage", [
+    lambda s: (s / "find_keys.py").unlink(), lambda s: (s / "openssl_guard.sh").unlink(),
+    lambda s: change(s / "sign_inside.sh", "--payload_signer openssl", "--other"), lambda s: (s / "sign_inside.sh").unlink(),
+])
+def test_no_keys_are_made_without_the_leak_protection(signing, work, breakage):
+    breakage(signing / "project/scripts")
+    result = script(signing / "project/scripts/make_keys.sh", signing / "new", work)
+    assert result.returncode != 0 and "Do not make keys" in result.stderr and not (signing / "new").exists()
 
 
 @pytest.mark.parametrize("swaps,options,refused", [
@@ -187,12 +373,12 @@ def test_keys_inside_the_project_are_refused(signing, place):
     ("/dev/zram0 partition 1 0 100\n/swapfile file 1 0 -2\n", {}, True),
     ("/dev/nvme0n1p4 partition 1 0 -2\n", {"DISK_SWAP_ENCRYPTED": "1"}, False),
 ])
-def test_keys_are_not_opened_with_swap_on_the_drive(signing, tmp_path, avbtool, swaps, options, refused):
+def test_keys_are_not_opened_with_swap_on_the_drive(signing, tmp_path, work, swaps, options, refused):
     (tmp_path / "swaps").write_text("Filename Type Size Used Priority\n" + swaps)
     options = {**options, "SWAPS": str(tmp_path / "swaps")}
     # "false" stands in for the container program, so nothing is really signed.
-    result = script(signing / "project/scripts/sign.sh", signing / "build", signing / "keys", signing / "out", ENGINE="false", **options)
+    result = script(signing / "project/scripts/sign.sh", signing / "work/build", signing / "keys", signing / "work/out", ENGINE="false", **options)
     assert result.returncode != 0 and ("Swap on the drive" in result.stderr) == refused
     if refused:
-        assert "Swap on the drive" in script("make_keys.sh", tmp_path / "new", avbtool, **options).stderr
+        assert "Swap on the drive" in script("make_keys.sh", tmp_path / "new", work, **options).stderr
         assert not (tmp_path / "new").exists()

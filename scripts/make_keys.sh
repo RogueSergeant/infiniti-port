@@ -1,16 +1,28 @@
 #!/usr/bin/env bash
 # Create this port's signing keys, encrypted with a passphrase. Based on GrapheneOS script/generate-keys.
-# Usage: make_keys.sh NEW_KEYS_DIR AVBTOOL   (asks for the passphrase, or reads KEY_PASSPHRASE)
+# Usage: make_keys.sh NEW_KEYS_DIR WORK_DIR   (asks for the passphrase, or reads KEY_PASSPHRASE)
+# WORK_DIR must hold the downloaded source code. NEW_KEYS_DIR must be outside it and outside this project.
 # Unencrypted private keys are never written to disk.
 set -euo pipefail
 umask 077
 
-keys=${1:?Usage: make_keys.sh NEW_KEYS_DIR AVBTOOL}
-avbtool=$(realpath "${2:?Usage: make_keys.sh NEW_KEYS_DIR AVBTOOL}")
+usage="Usage: make_keys.sh NEW_KEYS_DIR WORK_DIR"
+here=$(cd "$(dirname "$0")" && pwd)
+keys=${1:?$usage}
+work=$(realpath "${2:?$usage}")
+avbtool=$work/grapheneos/external/avb/avbtool.py
 names=(bluetooth gmscompat_lib media networkstack nfc platform releasekey sdk_sandbox shared)
 
-source "$(dirname "${BASH_SOURCE[0]}")/check_swap.sh"
-[[ ! -e $keys ]] || { echo "$keys already exists, refusing to touch it" >&2; exit 1; }
+# An earlier version let Android's update tool write the release key to the drive. Never make real keys without the protection.
+for need in "find_keys.py" "openssl_guard.sh" "--payload_signer openssl"; do
+  grep -q -e "$need" "$here/sign_inside.sh" || { echo "sign_inside.sh lacks the protection against leaking keys ($need). Do not make keys" >&2; exit 1; }
+done
+[[ -s $here/find_keys.py && -s $here/openssl_guard.sh ]] || { echo "The key leak protection is missing. Do not make keys" >&2; exit 1; }
+[[ -s $avbtool ]] || { echo "$avbtool is missing. Run the sources stage first" >&2; exit 1; }
+source "$here/check_place.sh"
+source "$here/check_swap.sh"
+keys_apart "$keys" "$(dirname "$here")" "$work"
+[[ ! -e $keys && ! -L $keys ]] || { echo "$keys already exists, refusing to touch it" >&2; exit 1; }
 if [[ -z ${KEY_PASSPHRASE:-} ]]; then
   read -rsp "New key passphrase: " KEY_PASSPHRASE; echo
   read -rsp "Same again: " again; echo

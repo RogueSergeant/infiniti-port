@@ -76,6 +76,23 @@ def test_partition_missing(make, problems):
     assert "partitions missing from update: odm" in problems(make(skip=["odm"]))
 
 
+@pytest.mark.parametrize("steps", [(), (("odm", "bin/xbl_config_arb_check", 1),), (("odm", "bin/other", 0),), (("vendor", "bin/xbl_config_arb_check", 0),)])
+def test_rollback_check_is_required(make, problems, steps):
+    assert "odm: does not run the anti-rollback check" in problems(make(postinstall=steps))
+
+
+def test_rollback_check_names_the_right_filesystem(make, problems):
+    assert "odm: does not run the anti-rollback check" in problems(make(filesystem=b"ext4"))
+
+
+def test_userdebug_only_when_asked(make, good, keys):
+    package, cert = make(metadata={"post-build": "a/b/c:17/X/1:userdebug/release-keys"}), keys / "releasekey.x509.pem"
+    assert "not a user/release-keys" in "\n".join(check_ota.check(package, good / "images", cert))
+    assert check_ota.check(package, good / "images", cert, "userdebug") == []
+    # LineageOS gives its userdebug builds OnePlus's "user" name.
+    assert check_ota.check(make(), good / "images", cert, "userdebug") == []
+
+
 def test_incremental(make, problems):
     assert "odm: is an incremental update" in problems(make(incremental=["odm"]))
 

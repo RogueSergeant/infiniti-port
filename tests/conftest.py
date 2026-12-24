@@ -27,7 +27,7 @@ def good(tmp_path_factory, keys, avbtool):
     kernel = rf.make_kernel(top / "kernel")
     images = rf.make_images(top / "images", keys, avbtool)
     rf.make_target_files(top / "target", keys, images, kernel, avbtool)
-    rf.make_ota(top / "ota.zip", images, keys)
+    rf.make_signed(top / "signed", top / "target", images, keys)
     rf.make_lineage_lists(top / "lists", kernel)
     return top
 

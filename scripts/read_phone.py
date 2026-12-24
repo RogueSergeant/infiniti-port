@@ -3,6 +3,7 @@
 read_phone.py STOCK_IMAGES_DIR NEW_OUTPUT_FILE
 
 Needs OxygenOS running, USB debugging on, and root allowed for the shell. The output leaves out the serial number.
+It fails if it is not safe to start the first install.
 """
 import base64
 import hashlib
@@ -100,6 +101,24 @@ def summary(text, images):
     return result
 
 
+def first_install_problems(result):
+    """The install goes to the slot not in use. Both slots must hold 17.0.2.301, and the target must not be older."""
+    problems = [f"{name} could not be read" for name in result["not_read"]]
+    for slot in "ab":
+        known = [*result["matches_17.0.2.301"][slot], *(n.rsplit("_", 1)[0] for n in result["not_read"] if n.endswith(f"_{slot}"))]
+        problems += [f"slot {slot}: {name} is not 17.0.2.301" for name in FIRMWARE if name not in known]
+        if not isinstance(result["rollback_index"].get(slot), int):
+            problems.append(f"slot {slot}: downgrade number could not be read")
+    current = result["properties"].get("ro.boot.slot_suffix", "").lstrip("_")
+    if current not in ("a", "b"):
+        problems.append("the slot in use could not be read")
+    elif all(isinstance(result["rollback_index"].get(s), int) for s in "ab"):
+        target = "b" if current == "a" else "a"
+        if result["rollback_index"][target] < result["rollback_index"][current]:
+            problems.append(f"slot {target}, where the install goes, has older firmware than slot {current}")
+    return problems
+
+
 def main():
     images, output = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
     if output.exists():
@@ -125,6 +144,10 @@ def main():
         print(f"Slot {slot}: {len(same)} of {len(FIRMWARE)} firmware partitions are 17.0.2.301, {len(old)} differ, "
               f"rollback index {result['rollback_index'].get(slot, 'unknown')}")
     print(f"Saved to {output}")
+    problems = first_install_problems(result)
+    if problems:
+        sys.exit("\n".join(["Do not start the first install:", *problems]))
+    print("Slot check passed: both slots hold 17.0.2.301, and the slot we install to is not older")
 
 
 if __name__ == "__main__":
