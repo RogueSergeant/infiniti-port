@@ -1,0 +1,46 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: add missing standard headers; drop a stub that clashes with the vendor library
+
+Licence: the same as the files it changes
+---
+diff --git a/ipc/HwBinders/pal_ipc_client/src/pal_client_wrapper.cpp b/ipc/HwBinders/pal_ipc_client/src/pal_client_wrapper.cpp
+index 8dcf379c70ab63cd807342e11332bdc1b7df1083..b101bdcfc8fa8fa088addba4c30e785bad06df85 100644
+--- a/ipc/HwBinders/pal_ipc_client/src/pal_client_wrapper.cpp
++++ b/ipc/HwBinders/pal_ipc_client/src/pal_client_wrapper.cpp
+@@ -39,6 +39,7 @@
+ #include <hidl/MQDescriptor.h>
+ #include <hidl/Status.h>
+ #include <log/log.h>
++#include <mutex>
+ #include "PalApi.h"
+ #include "inc/PalCallback.h"
+ 
+diff --git a/peripheral_utils/Android.bp b/peripheral_utils/Android.bp
+index 8b3e99874b2be5ab1df7ecef17db21cf044c5ac7..76dd86e93ff32b650c9670c95e29803560454909 100644
+--- a/peripheral_utils/Android.bp
++++ b/peripheral_utils/Android.bp
+@@ -3,8 +3,3 @@ cc_library_headers {
+     vendor: true,
+     export_include_dirs: ["inc"],
+ }
+-
+-cc_library_shared {
+-    name: "libPeripheralStateUtils",
+-    vendor: true,
+-}
+diff --git a/utils/inc/ChargerListener.h b/utils/inc/ChargerListener.h
+index 22b4dac9da2cc3206495f7d051583e784910d36d..26e6bfa54eb351799d2bffb2b359e2996b171f97 100644
+--- a/utils/inc/ChargerListener.h
++++ b/utils/inc/ChargerListener.h
+@@ -35,8 +35,10 @@
+ #else
+ #include <fcntl.h>
+ #include <cstring>
+-#include <functional>
+ #endif
++#include <functional>
++#include <mutex>
++#include <thread>
+ 
+ #define MAX_EVENTS 3
+ 

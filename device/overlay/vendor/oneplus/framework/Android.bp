@@ -1,0 +1,12 @@
+// SPDX-License-Identifier: Apache-2.0
+
+// OnePlus framework classes that the camera and telephony vendor files expect in the boot classpath.
+// It is separate from hardware/oplus so that it is built outside that tree's Soong namespace.
+java_library {
+    name: "oplus-fwk",
+    installable: true,
+    srcs: ["//hardware/oplus:oplus-fwk-sources"],
+    aidl: {
+        include_dirs: ["hardware/oplus/oplus-fwk/src"],
+    },
+}

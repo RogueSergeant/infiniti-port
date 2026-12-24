@@ -1,0 +1,41 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: libgui: keep the three-argument Surface constructor
+
+The Qualcomm video call library lib-imsvideocodec.so imports it. GrapheneOS only has the four-argument form.
+
+Origin: ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2, compat.py (Apache-2.0)
+Licence: Apache-2.0
+---
+diff --git a/libs/gui/Surface.cpp b/libs/gui/Surface.cpp
+index 4f972b529878eb112760e77b2ffb1f95608e6f15..4308d317bf89de7b1b43edf40257672c7cdabcd1 100644
+--- a/libs/gui/Surface.cpp
++++ b/libs/gui/Surface.cpp
+@@ -124,6 +124,10 @@ void Surface::ProducerDeathListenerProxy::binderDied(const wp<IBinder>&) {
+     }
+ }
+ 
++Surface::Surface(const sp<IGraphicBufferProducer>& bufferProducer, bool controlledByApp,
++                 const sp<IBinder>& surfaceControlHandle)
++      : Surface(bufferProducer, controlledByApp, surfaceControlHandle, std::nullopt) {}
++
+ Surface::Surface(const sp<IGraphicBufferProducer>& bufferProducer, bool controlledByApp,
+                  const sp<IBinder>& surfaceControlHandle,
+                  std::optional<IGraphicBufferProducer::SurfaceConfig> surfaceConfig)
+diff --git a/libs/gui/include/gui/Surface.h b/libs/gui/include/gui/Surface.h
+index f4417960c4b87c1b7da8c8a2387b9a0f6bbca000..da1932f5c2e29158deff5cd79fa71e0c1de5f428 100644
+--- a/libs/gui/include/gui/Surface.h
++++ b/libs/gui/include/gui/Surface.h
+@@ -200,8 +200,11 @@ public:
+      */
+     explicit Surface(
+             const sp<IGraphicBufferProducer>& bufferProducer, bool controlledByApp = false,
+-            const sp<IBinder>& surfaceControlHandle = nullptr,
+-            std::optional<IGraphicBufferProducer::SurfaceConfig> surfaceConfig = std::nullopt);
++            const sp<IBinder>& surfaceControlHandle = nullptr);
++    explicit Surface(
++            const sp<IGraphicBufferProducer>& bufferProducer, bool controlledByApp,
++            const sp<IBinder>& surfaceControlHandle,
++            std::optional<IGraphicBufferProducer::SurfaceConfig> surfaceConfig);
+ 
+     static sp<Surface> create(const sp<IGraphicBufferProducer>& bufferProducer,
+                               bool controlledByApp = false,

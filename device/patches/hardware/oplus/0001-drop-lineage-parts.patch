@@ -1,0 +1,182 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: remove Lineage HAL dependencies, Google settings and unused rules
+
+Licence: the same as the files it changes
+---
+diff --git a/aidl/touch/Android.bp b/aidl/touch/Android.bp
+index 6396caafcbdabb6bd8ef82a9153e99175a69881d..98e6bf208389b7e940e2fe2f1e85e00f90da6f64 100644
+--- a/aidl/touch/Android.bp
++++ b/aidl/touch/Android.bp
+@@ -3,66 +3,6 @@
+ // SPDX-License-Identifier: Apache-2.0
+ //
+ 
+-cc_binary {
+-    name: "vendor.lineage.touch-service.oplus",
+-    init_rc: ["vendor.lineage.touch-service.oplus.rc"],
+-    vintf_fragments: select(soong_config_variable("OPLUS_LINEAGE_TOUCH_HAL", "ENABLE_GM"), {
+-        true: ["vendor.lineage.touch-service.oplus-gm.xml"],
+-        default: [],
+-    }) + select(soong_config_variable("OPLUS_LINEAGE_TOUCH_HAL", "ENABLE_HTPR"), {
+-        false: [],
+-        default: ["vendor.lineage.touch-service.oplus-htpr.xml"],
+-    }) + select(soong_config_variable("OPLUS_LINEAGE_TOUCH_HAL", "ENABLE_TG"), {
+-        false: [],
+-        default: ["vendor.lineage.touch-service.oplus-tg.xml"],
+-    }),
+-    vendor: true,
+-    relative_install_path: "hw",
+-    srcs: [
+-        "GloveMode.cpp",
+-        "HighTouchPollingRate.cpp",
+-        "TouchscreenGesture.cpp",
+-        "service.cpp",
+-    ],
+-    header_libs: [
+-        "vendor.oplus.hardware.touch-headers",
+-    ],
+-    shared_libs: [
+-        "libbase",
+-        "liblog",
+-        "libbinder_ndk",
+-        "libutils",
+-        "vendor.lineage.touch-V1-ndk",
+-        "vendor.oplus.hardware.touch-V2-ndk",
+-    ],
+-    include_dirs: select(soong_config_variable("OPLUS_LINEAGE_TOUCH_HAL", "INCLUDE_DIR"), {
+-        any @ flag_val: [flag_val],
+-        default: [],
+-    }),
+-    cflags: select(soong_config_variable("OPLUS_LINEAGE_TOUCH_HAL", "ENABLE_GM"), {
+-        true: ["-DENABLE_GM=true"],
+-        default: ["-DENABLE_GM=false"],
+-    }) + select(soong_config_variable("OPLUS_LINEAGE_TOUCH_HAL", "ENABLE_HTPR"), {
+-        false: ["-DENABLE_HTPR=false"],
+-        default: ["-DENABLE_HTPR=true"],
+-    }) + select(soong_config_variable("OPLUS_LINEAGE_TOUCH_HAL", "ENABLE_TG"), {
+-        false: ["-DENABLE_TG=false"],
+-        default: ["-DENABLE_TG=true"],
+-    }) + select(soong_config_variable("OPLUS_LINEAGE_TOUCH_HAL", "GESTURE_ENABLE_INDEP_NODES"), {
+-        any @ nodes: ["-DGESTURE_ENABLE_INDEP_NODES=\"" + nodes + "\""],
+-        default: ["-DGESTURE_ENABLE_INDEP_NODES=\"/proc/touchpanel/double_tap_enable_indep\""],
+-    }) + select(soong_config_variable("OPLUS_LINEAGE_TOUCH_HAL", "HTPR_ENABLE_NODE"), {
+-        any @ node: ["-DHTPR_ENABLE_NODE=OplusTouchConstants::" + node],
+-        default: ["-DHTPR_ENABLE_NODE=OplusTouchConstants::GAME_SWITCH_ENABLE_NODE"],
+-    }) + select(soong_config_variable("OPLUS_LINEAGE_TOUCH_HAL", "HTPR_ENABLE_VALUE"), {
+-        any @ value: ["-DHTPR_ENABLE_VALUE=\"" + value + "\""],
+-        default: ["-DHTPR_ENABLE_VALUE=\"1\""],
+-    }) + select(soong_config_variable("OPLUS_LINEAGE_TOUCH_HAL", "USE_OPLUSTOUCH"), {
+-        true: ["-DUSE_OPLUSTOUCH=true"],
+-        default: ["-DUSE_OPLUSTOUCH=false"],
+-    }),
+-}
+-
+ cc_library_headers {
+     name: "vendor.oplus.hardware.touch-headers",
+     vendor_available: true,
+diff --git a/fingerprint/Android.bp b/fingerprint/Android.bp
+index 64d3a15651957ff549a650ed928b494deec3b61a..ea2c58a5093732030dbf81df8ed1aba66a8dbbac 100644
+--- a/fingerprint/Android.bp
++++ b/fingerprint/Android.bp
+@@ -4,13 +4,3 @@
+ // SPDX-License-Identifier: Apache-2.0
+ //
+ 
+-cc_library_static {
+-    name: "libudfps_extension.oplus",
+-    srcs: ["UdfpsExtension.cpp"],
+-    include_dirs: [
+-        "frameworks/native/services/surfaceflinger/CompositionEngine/include",
+-    ],
+-    header_libs: [
+-        "generated_kernel_headers",
+-    ],
+-}
+diff --git a/oplus-fwk/Android.bp b/oplus-fwk/Android.bp
+index 019b81c5ff5237a21a7b369ed03d5b48a06145e5..2a41fdd76e12356cd9cef910e3ff67d8565e1dc2 100644
+--- a/oplus-fwk/Android.bp
++++ b/oplus-fwk/Android.bp
+@@ -4,9 +4,10 @@
+ // SPDX-License-Identifier: Apache-2.0
+ //
+ 
+-java_library {
+-    name: "oplus-fwk",
+-    installable: true,
++filegroup {
++    name: "oplus-fwk-sources",
++    path: "src",
++    visibility: ["//visibility:public"],
+ 
+     srcs: [
+         "src/**/*.aidl",
+diff --git a/overlay/qssi/FrameworksResCommon/res/values/config.xml b/overlay/qssi/FrameworksResCommon/res/values/config.xml
+index 121ccd0487893d6b026dc0ccd74b2c3daf95a32a..a40f03f8303584ffd3c2c6ad7249002cb1b8bc6f 100644
+--- a/overlay/qssi/FrameworksResCommon/res/values/config.xml
++++ b/overlay/qssi/FrameworksResCommon/res/values/config.xml
+@@ -229,8 +229,6 @@
+          Doze dreams will run whenever the power manager is in a dozing state. -->
+     <string name="config_dozeComponent">com.android.systemui/com.android.systemui.doze.DozeService</string>
+ 
+-    <!-- Flag indicating which package name can access the persistent data partition -->
+-    <string name="config_persistentDataPackageName">com.google.android.gms</string>
+ 
+     <!-- Telephony qualified networks service package name to bind to by default. -->
+     <string name="config_qualified_networks_service_package">vendor.qti.iwlan</string>
+diff --git a/overlay/qssi/TelephonyResCommon/res/values/config.xml b/overlay/qssi/TelephonyResCommon/res/values/config.xml
+index ac55761455cd7517b6dab508bda987fbe236bda9..eb4886665f98cac7c081f1c921df6baa067b89d3 100644
+--- a/overlay/qssi/TelephonyResCommon/res/values/config.xml
++++ b/overlay/qssi/TelephonyResCommon/res/values/config.xml
+@@ -23,7 +23,5 @@
+     <!-- String indicating the package name of the device ImsService implementation for RCS. -->
+     <string name="config_ims_rcs_package">vendor.qti.imsrcs</string>
+ 
+-    <!-- The package name for the platform number verification supplier app. -->
+-    <string name="platform_number_verification_package">com.google.android.gms</string>
+ 
+ </resources>
+diff --git a/sepolicy/qti/SEPolicy.mk b/sepolicy/qti/SEPolicy.mk
+index 8ab3d0b843d69ab5ea730ecaba2a0f264643095a..de63af030ec3a69d3e04bbb85beec3d755b28928 100644
+--- a/sepolicy/qti/SEPolicy.mk
++++ b/sepolicy/qti/SEPolicy.mk
+@@ -28,5 +28,3 @@ SYSTEM_EXT_PRIVATE_SEPOLICY_DIRS += \
+ SYSTEM_EXT_PUBLIC_SEPOLICY_DIRS += \
+     hardware/oplus/sepolicy/qti/public/common-um
+ endif
+-
+-include device/lineage/sepolicy/libperfmgr/sepolicy.mk
+diff --git a/sepolicy/qti/vendor/file_contexts b/sepolicy/qti/vendor/file_contexts
+index 5bad8464082e2aaf61248f3bbb3737d2993bf737..8f5bae76dadc1ab30fc5909f0701815d5bb2f7cc 100644
+--- a/sepolicy/qti/vendor/file_contexts
++++ b/sepolicy/qti/vendor/file_contexts
+@@ -1,6 +1,3 @@
+-# Accessories
+-/vendor/bin/hw/vendor\.lineage\.accessories-service\.oplus    u:object_r:hal_lineage_accessories_default_exec:s0
+-
+ # Alert Slider
+ /vendor/bin/tri-state-key-calibrate    u:object_r:tri-state-key-calibrate_exec:s0
+ 
+@@ -24,7 +21,6 @@
+ # Charging
+ /dev/oplus_chg                                                               u:object_r:oplus_charger_device:s0
+ /(odm|vendor/odm)/bin/hw/vendor\.oplus\.hardware\.charger-V[0-9]+-service    u:object_r:hal_oplus_charger_aidl_exec:s0
+-/vendor/bin/hw/vendor\.lineage\.powershare-service\.oplus                    u:object_r:hal_lineage_powershare_default_exec:s0
+ 
+ # Communication Center
+ /odm/bin/commcenterd    u:object_r:hal_oplus_commcenter_aidl_exec:s0
+@@ -34,7 +30,6 @@
+ /vendor/bin/hw/vendor\.oplus\.hardware\.commondcs@1\.0-service    u:object_r:hal_oplus_commondcs_default_exec:s0
+ 
+ # Display
+-/vendor/bin/hw/vendor\.lineage\.livedisplay-service\.oplus          u:object_r:hal_lineage_livedisplay_qti_exec:s0
+ /odm/bin/hw/vendor\.oplus\.hardware\.displaypanelfeature-service    u:object_r:hal_oplus_displaypanelfeature_aidl_exec:s0
+ /dev/oplus_display                                                  u:object_r:graphics_device:s0
+ 
+@@ -205,7 +200,6 @@
+ /(odm|vendor/odm)/bin/hw/vendor-oplus-hardware-touch-V1-service            u:object_r:hal_oplus_touch_aidl_exec:s0
+ /(odm|vendor/odm)/bin/hw/vendor-oplus-hardware-touch-V2(-hbp5)?-service    u:object_r:hal_oplus_touch_aidl_exec:s0
+ /(odm|vendor/odm)/bin/touchDaemon                                          u:object_r:oplus_touchdaemon_exec:s0
+-/vendor/bin/hw/vendor\.lineage\.touch-service\.oplus                       u:object_r:hal_lineage_touch_default_exec:s0
+ /data/vendor/touch(/.*)?                                                   u:object_r:vendor_persist_oplus_touch_file:s0
+ /data/vendor/touchconfig(/.*)?                                             u:object_r:vendor_persist_oplus_touch_file:s0
+ /dev/hbp_core(/.*)?                                                        u:object_r:oplus_touchdaemon_device:s0

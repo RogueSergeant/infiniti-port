@@ -1,0 +1,306 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: do not install trusted UI, casting, face unlock, payment, diagnostic and data collection files
+
+Licence: the same as the files it changes
+---
+diff --git a/sm8850-common-vendor.mk b/sm8850-common-vendor.mk
+index 496605cddf1f638ea439bdbef044823de0dccd34..129a668cd0c1e159cbf35bee6a28aaa4e69845d1 100644
+--- a/sm8850-common-vendor.mk
++++ b/sm8850-common-vendor.mk
+@@ -12,21 +12,13 @@ PRODUCT_COPY_FILES += \
+     vendor/oneplus/sm8850-common/proprietary/odm/etc/init/init.oppo.reserve.rc:$(TARGET_COPY_OUT_ODM)/etc/init/init.oppo.reserve.rc \
+     vendor/oneplus/sm8850-common/proprietary/odm/etc/init/init.touchDaemon.rc:$(TARGET_COPY_OUT_ODM)/etc/init/init.touchDaemon.rc \
+     vendor/oneplus/sm8850-common/proprietary/odm/etc/init/vendor-oplus-hardware-oplusSensor-V1-service.rc:$(TARGET_COPY_OUT_ODM)/etc/init/vendor-oplus-hardware-oplusSensor-V1-service.rc \
+-    vendor/oneplus/sm8850-common/proprietary/odm/etc/init/vendor.oplus.hardware.biometrics.face@1.0-service.rc:$(TARGET_COPY_OUT_ODM)/etc/init/vendor.oplus.hardware.biometrics.face@1.0-service.rc \
+     vendor/oneplus/sm8850-common/proprietary/odm/etc/init/vendor.oplus.hardware.charger-V12-service.rc:$(TARGET_COPY_OUT_ODM)/etc/init/vendor.oplus.hardware.charger-V12-service.rc \
+     vendor/oneplus/sm8850-common/proprietary/odm/etc/init/vendor.oplus.hardware.displaypanelfeature-service.rc:$(TARGET_COPY_OUT_ODM)/etc/init/vendor.oplus.hardware.displaypanelfeature-service.rc \
+     vendor/oneplus/sm8850-common/proprietary/odm/etc/media_profiles_V1_0.xml:$(TARGET_COPY_OUT_ODM)/etc/media_profiles_V1_0.xml \
+-    vendor/oneplus/sm8850-common/proprietary/product/etc/sysconfig/com.android.hotwordenrollment.common.util.xml:$(TARGET_COPY_OUT_PRODUCT)/etc/sysconfig/com.android.hotwordenrollment.common.util.xml \
+     vendor/oneplus/sm8850-common/proprietary/system_ext/etc/horae/horae.conf:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/horae/horae.conf \
+     vendor/oneplus/sm8850-common/proprietary/system_ext/etc/init/horae.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/horae.rc \
+     vendor/oneplus/sm8850-common/proprietary/system_ext/etc/init/qspa_system.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/qspa_system.rc \
+-    vendor/oneplus/sm8850-common/proprietary/system_ext/etc/init/vendor.qti.qccsyshal_aidl-service.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/vendor.qti.qccsyshal_aidl-service.rc \
+-    vendor/oneplus/sm8850-common/proprietary/system_ext/etc/init/wfdservice.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/init/wfdservice.rc \
+-    vendor/oneplus/sm8850-common/proprietary/system_ext/etc/permissions/com.qti.qcc.vendor_qcc.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/com.qti.qcc.vendor_qcc.xml \
+-    vendor/oneplus/sm8850-common/proprietary/system_ext/etc/permissions/wfd-system-ext-privapp-permissions-qti.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/permissions/wfd-system-ext-privapp-permissions-qti.xml \
+     vendor/oneplus/sm8850-common/proprietary/system_ext/etc/qspa/qspa_default.rc:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/qspa/qspa_default.rc \
+-    vendor/oneplus/sm8850-common/proprietary/system_ext/etc/seccomp_policy/wfdservice64.policy:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/seccomp_policy/wfdservice64.policy \
+-    vendor/oneplus/sm8850-common/proprietary/system_ext/etc/wfdconfigsink.xml:$(TARGET_COPY_OUT_SYSTEM_EXT)/etc/wfdconfigsink.xml \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/058eb5c6-666d-4d06-b996-522410412877_2026-01-12_platform_RSA_license_75992976805022424249809535731023317112.pfm:$(TARGET_COPY_OUT_VENDOR)/etc/058eb5c6-666d-4d06-b996-522410412877_2026-01-12_platform_RSA_license_75992976805022424249809535731023317112.pfm \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/2025-05-09_platform_RSA_SM8850-KAANAPALI_license_44de0851-4860-4b27-93ce-888ddb6d846a.pfm:$(TARGET_COPY_OUT_VENDOR)/etc/2025-05-09_platform_RSA_SM8850-KAANAPALI_license_44de0851-4860-4b27-93ce-888ddb6d846a.pfm \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/2025-08-19_platform_RSA_SM8850-KAANAPALI_license_041c7d27-2a09-4856-a151-bc97c58a32f7.pfm:$(TARGET_COPY_OUT_VENDOR)/etc/2025-08-19_platform_RSA_SM8850-KAANAPALI_license_041c7d27-2a09-4856-a151-bc97c58a32f7.pfm \
+@@ -63,18 +55,15 @@ PRODUCT_COPY_FILES += \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/hexlp/hexlpservice_boot_config.json:$(TARGET_COPY_OUT_VENDOR)/etc/hexlp/hexlpservice_boot_config.json \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/hexlp_unsigned/hexlpservice_boot_config.json:$(TARGET_COPY_OUT_VENDOR)/etc/hexlp_unsigned/hexlpservice_boot_config.json \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/android.hardware.bluetooth@aidl-service-qti.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/android.hardware.bluetooth@aidl-service-qti.rc \
+-    vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/android.hardware.drm@1.1-service.wfdhdcp.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/android.hardware.drm@1.1-service.wfdhdcp.rc \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/android.hardware.gatekeeper-service-qti.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/android.hardware.gatekeeper-service-qti.rc \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/android.hardware.powerstats-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/android.hardware.powerstats-service.rc \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/android.hardware.security.onekeymint-service-qti.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/android.hardware.security.onekeymint-service-qti.rc \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/android.hardware.security.secretkeeper-service-qti.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/android.hardware.security.secretkeeper-service-qti.rc \
+-    vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/com.qualcomm.qti.wifidisplayhal@1.0-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/com.qualcomm.qti.wifidisplayhal@1.0-service.rc \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/feature_enabler_client.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/feature_enabler_client.rc \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/hexlpservice.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hexlpservice.rc \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/hlosminkdaemon.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hlosminkdaemon.rc \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/hw/init.qti.kernel.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.qti.kernel.rc \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/hw/init.qti.kernel.target.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/hw/init.qti.kernel.target.rc \
+-    vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/init.qccvendor.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.qccvendor.rc \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/init.qti.media.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.qti.media.rc \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/init.qti.qcv.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.qti.qcv.rc \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/init.time_daemon.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/init.time_daemon.rc \
+@@ -90,7 +79,6 @@ PRODUCT_COPY_FILES += \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/vendor.qti.MemHal-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.qti.MemHal-service.rc \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/vendor.qti.adsprpc-guestos-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.qti.adsprpc-guestos-service.rc \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/vendor.qti.cdsprpc-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.qti.cdsprpc-service.rc \
+-    vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/vendor.qti.diag.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.qti.diag.rc \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/vendor.qti.fastrpc.pd-default-config.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.qti.fastrpc.pd-default-config.rc \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/vendor.qti.hardware.alarm-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.qti.hardware.alarm-service.rc \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/vendor.qti.hardware.display.color-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.qti.hardware.display.color-service.rc \
+@@ -106,7 +94,6 @@ PRODUCT_COPY_FILES += \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/vendor.qti.syshealthmon-service.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.qti.syshealthmon-service.rc \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/vendor.qti.tftp.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.qti.tftp.rc \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/vendor.sensors.sscrpcd.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/vendor.sensors.sscrpcd.rc \
+-    vendor/oneplus/sm8850-common/proprietary/vendor/etc/init/wfdvndservice.rc:$(TARGET_COPY_OUT_VENDOR)/etc/init/wfdvndservice.rc \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/media_canoe_sku3/video_system_specs.json:$(TARGET_COPY_OUT_VENDOR)/etc/media_canoe_sku3/video_system_specs.json \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/media_canoe_v2/video_system_specs.json:$(TARGET_COPY_OUT_VENDOR)/etc/media_canoe_v2/video_system_specs.json \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/media_codecs_canoe_sku3.xml:$(TARGET_COPY_OUT_VENDOR)/etc/media_codecs_canoe_sku3.xml \
+@@ -140,9 +127,6 @@ PRODUCT_COPY_FILES += \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/seccomp_policy/qwesd@2.0.policy:$(TARGET_COPY_OUT_VENDOR)/etc/seccomp_policy/qwesd@2.0.policy \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/seccomp_policy/syshealthmon.policy:$(TARGET_COPY_OUT_VENDOR)/etc/seccomp_policy/syshealthmon.policy \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/seccomp_policy/vendor.qti.hardware.dsp.policy:$(TARGET_COPY_OUT_VENDOR)/etc/seccomp_policy/vendor.qti.hardware.dsp.policy \
+-    vendor/oneplus/sm8850-common/proprietary/vendor/etc/seccomp_policy/wfdhdcphalservice.policy:$(TARGET_COPY_OUT_VENDOR)/etc/seccomp_policy/wfdhdcphalservice.policy \
+-    vendor/oneplus/sm8850-common/proprietary/vendor/etc/seccomp_policy/wfdvndservice.policy:$(TARGET_COPY_OUT_VENDOR)/etc/seccomp_policy/wfdvndservice.policy \
+-    vendor/oneplus/sm8850-common/proprietary/vendor/etc/seccomp_policy/wifidisplayhalservice.policy:$(TARGET_COPY_OUT_VENDOR)/etc/seccomp_policy/wifidisplayhalservice.policy \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/sensors/config/chre_dynamic_sensors.json:$(TARGET_COPY_OUT_VENDOR)/etc/sensors/config/chre_dynamic_sensors.json \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/sensors/config/json.lst:$(TARGET_COPY_OUT_VENDOR)/etc/sensors/config/json.lst \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/sensors/config/kaanapali_bu52053nvx_0.json:$(TARGET_COPY_OUT_VENDOR)/etc/sensors/config/kaanapali_bu52053nvx_0.json \
+@@ -249,7 +233,6 @@ PRODUCT_COPY_FILES += \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/ssg/ta_config.json:$(TARGET_COPY_OUT_VENDOR)/etc/ssg/ta_config.json \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/ssg/tz_whitelist.json:$(TARGET_COPY_OUT_VENDOR)/etc/ssg/tz_whitelist.json \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/sv/mldfs/mldfs_dyn.dat:$(TARGET_COPY_OUT_VENDOR)/etc/sv/mldfs/mldfs_dyn.dat \
+-    vendor/oneplus/sm8850-common/proprietary/vendor/etc/wfdconfig.xml:$(TARGET_COPY_OUT_VENDOR)/etc/wfdconfig.xml \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/wifi/p2p_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/p2p_supplicant_overlay.conf \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/wifi/vendor_cmd.xml:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/vendor_cmd.xml \
+     vendor/oneplus/sm8850-common/proprietary/vendor/etc/wifi/wpa_supplicant_overlay.conf:$(TARGET_COPY_OUT_VENDOR)/etc/wifi/wpa_supplicant_overlay.conf \
+@@ -416,8 +399,6 @@ PRODUCT_PACKAGES += \
+     libq-perflog \
+     libqasr \
+     libqcbor \
+-    libqcc_file_agent \
+-    libqcc_sdk \
+     libqcci_legacy \
+     libqcodec2_base \
+     libqcodec2_basecodec \
+@@ -491,7 +472,6 @@ PRODUCT_PACKAGES += \
+     libsession_pcm_config \
+     libsession_voice \
+     libsession_voice_config \
+-    libsi \
+     libsmemlog \
+     libsnapdragoncolor-manager \
+     libsnapdragoncolor-qdcm \
+@@ -527,31 +507,9 @@ PRODUCT_PACKAGES += \
+     libthreadutils \
+     libtime_genoff \
+     libtinyxml2_1 \
+-    libtrustedapploader \
+     libvideotxr \
+     libvideoutils \
+     libvmfilexfer \
+-    libwfdaac_vendor \
+-    libwfdcodecv4l2_proprietary \
+-    libwfdcommonutils_proprietary \
+-    libwfdconfigutils_proprietary \
+-    libwfddisplayconfig_vendor \
+-    libwfdhdcpcp \
+-    libwfdhdcpservice_proprietary \
+-    libwfdmminterface_proprietary \
+-    libwfdmmservice_proprietary \
+-    libwfdmmsrc_proprietary \
+-    libwfdmodulehdcpsession \
+-    libwfdrtsp_vendor \
+-    libwfdsessionmodule \
+-    libwfdsourcesession_proprietary \
+-    libwfdsourcesm_proprietary \
+-    libwfduibcinterface_vendor \
+-    libwfduibcsink_vendor \
+-    libwfduibcsinkinterface_vendor \
+-    libwfduibcsrc_vendor \
+-    libwfduibcsrcinterface_vendor \
+-    libwfdutils_proprietary \
+     qti.video.utils.videobufferlayout \
+     libDLDPP_skel \
+     libHexlpQnnHtp \
+@@ -610,12 +568,7 @@ PRODUCT_PACKAGES += \
+     vendor.qti.hardware.vpp-V1-ndk \
+     vendor.qti.hardware.vpp@1.1 \
+     vendor.qti.hardware.vpp@1.2 \
+-    vendor.qti.hardware.wifidisplaysession_aidl-V1-ndk_vendor \
+-    vendor.qti.hardware.wifidisplaysessionl@1.0-halimpl \
+     vendor.qti.memory.pasrmanager-V1-ndk \
+-    vendor.qti.qccsyshal_aidl-V1-ndk_vendor \
+-    vendor.qti.qccvndhal_aidl-V1-ndk_vendor \
+-    vendor.qti.qccvndhal_aidl-halimpl \
+     vendor.qti.qesdsys-V4-ndk \
+     vendor.qti.qspmhal-V1-ndk \
+     vendor.qti.qspmhal-impl \
+@@ -641,39 +594,8 @@ PRODUCT_PACKAGES += \
+     libmmrtpdecoder \
+     libmmrtpencoder \
+     libostatslog \
+-    libqcc \
+-    libqcc_file_agent_sys \
+-    libqccdme \
+-    libqccfileservice \
+-    libwfdavenhancements \
+-    libwfdclient \
+-    libwfdcommonutils \
+-    libwfdconfigutils \
+-    libwfddisplayconfig \
+-    libwfdmminterface \
+-    libwfdmmsink \
+-    libwfdmmsrc_system \
+-    libwfdnative \
+-    libwfdparserlite \
+-    libwfdrtsp \
+-    libwfdservice \
+-    libwfdsinksm \
+-    libwfduibcinterface \
+-    libwfduibcsink \
+-    libwfduibcsinkinterface \
+-    libwfduibcsrc \
+-    libwfduibcsrcinterface \
+     vendor.qti.diaghal-V1-ndk \
+     vendor.qti.diaghal@1.0 \
+-    vendor.qti.hardware.qccsyshal@1.0 \
+-    vendor.qti.hardware.qccsyshal@1.1 \
+-    vendor.qti.hardware.qccsyshal@1.2 \
+-    vendor.qti.hardware.qccvndhal@1.0 \
+-    vendor.qti.hardware.wifidisplaysession@1.0 \
+-    vendor.qti.hardware.wifidisplaysession_aidl-V2-ndk \
+-    vendor.qti.qccsyshal_aidl-V1-ndk \
+-    vendor.qti.qccsyshal_aidl-halimpl \
+-    vendor.qti.qccvndhal_aidl-V1-ndk \
+     libGaiaClient_vnd \
+     libPanelChaplin \
+     libc2filterplugin \
+@@ -692,14 +614,7 @@ PRODUCT_PACKAGES += \
+     libstc_color_feature \
+     com.google.android.widevine.nonupdatable \
+     TimeService \
+-    HotwordEnrollmentXGoogleHEXAGON_WIDEBAND \
+-    HotwordEnrollmentYGoogleHEXAGON_WIDEBAND \
+-    QCC \
+-    WfdService \
+-    WfdCommon \
+-    com.android.hotwordenrollment.common.util \
+     Manifest_IListenSoundModel.xml \
+-    android.hardware.drm-service.xml \
+     android.hardware.gatekeeper-service-qti.xml \
+     android.hardware.powerstats-service.xml \
+     android.hardware.security.onekeymint-service-qti.xml \
+@@ -718,7 +633,6 @@ PRODUCT_PACKAGES += \
+     qasr_vintf.xml \
+     snapdragon_services.xml \
+     vendor.qti.MemHal.xml \
+-    vendor.qti.diag.hal.service.xml \
+     vendor.qti.hardware.alarm.xml \
+     vendor.qti.hardware.bluetooth.btavsprovider.xml \
+     vendor.qti.hardware.dsp-service.xml \
+@@ -728,22 +642,17 @@ PRODUCT_PACKAGES += \
+     vendor.qti.hardware.secureprocessor.xml \
+     vendor.qti.hardware.sensorscalibrate.xml \
+     vendor.qti.hardware.servicetrackeraidl-service.xml \
+-    vendor.qti.hardware.wifidisplaysession-service.xml \
+-    vendor.qti.qccvndhal_aidl-service.xml \
+     vendor.qti.qspmhal-service.xml \
+     vendor.qti.syshealthmon-service.xml \
+-    vendor.qti.qccsyshal_aidl-service.xml \
+     manifest_displaycolorfeature_aidl.xml \
+     manifest_oplusSensor_aidl.xml \
+     manifest_oplus_charger_aidl.xml \
+     manifest_oplus_displaypanelfeature_aidl.xml \
+-    manifest_oplus_face.xml \
+     manifest_touch_aidl.xml \
+     vintf_manifext_aidl_panelchaplin.xml \
+     adsprpcd \
+     cdsprpcd \
+     cnss-daemon \
+-    diag-router \
+     dspservice \
+     feature_enabler_client \
+     hexlpservice \
+@@ -785,7 +694,6 @@ PRODUCT_PACKAGES += \
+     pm-service \
+     power_off_alarm \
+     ppd \
+-    qcc-vendor \
+     qdcmss \
+     qmipriod \
+     qrtr-cfg \
+@@ -807,18 +715,12 @@ PRODUCT_PACKAGES += \
+     vendor.qti.qspmhal-service \
+     vendor.qti.syshealthmon-service \
+     vendor_modprobe \
+-    wfdhdcphalservice \
+-    wfdvndservice \
+     wifi_qos_daemon \
+-    wifidisplayhalservice \
+     horae \
+-    qccsyshal_aidl-service \
+-    wfdservice64 \
+     cwb_utils_aidl \
+     gauged \
+     ufcsd \
+     vendor-oplus-hardware-oplusSensor-V1-service \
+-    vendor.oplus.hardware.biometrics.face@1.0-service_uff \
+     vendor.oplus.hardware.charger-V12-service \
+     vendor.oplus.hardware.displaypanelfeature-service \
+     wlschgd \
+@@ -827,14 +729,10 @@ PRODUCT_PACKAGES += \
+     touchDaemon
+ 
+ PRODUCT_PACKAGES += \
+-    system_ext_priv-app_WfdService_lib_arm64_libwfdnative_so \
+     vendor_lib64_libEGL_adreno_so \
+     vendor_lib64_libGLESv2_adreno_so \
+     vendor_lib64_libq3dtools_adreno_so
+ 
+-PRODUCT_BOOT_JARS += \
+-    WfdCommon
+-
+ ifneq ($(TARGET_IS_TABLET),true)
+ 
+ PRODUCT_COPY_FILES += \
+@@ -851,7 +749,6 @@ PRODUCT_COPY_FILES += \
+     vendor/oneplus/sm8850-common/proprietary/odm/etc/init/subsys_daemon.rc:$(TARGET_COPY_OUT_ODM)/etc/init/subsys_daemon.rc \
+     vendor/oneplus/sm8850-common/proprietary/odm/etc/init/vendor-oplus-hardware-touch-V2-hbp5-service.rc:$(TARGET_COPY_OUT_ODM)/etc/init/vendor-oplus-hardware-touch-V2-hbp5-service.rc \
+     vendor/oneplus/sm8850-common/proprietary/odm/etc/init/vendor.oplus.hardware.biometrics.fingerprint@2.1-service.rc:$(TARGET_COPY_OUT_ODM)/etc/init/vendor.oplus.hardware.biometrics.fingerprint@2.1-service.rc \
+-    vendor/oneplus/sm8850-common/proprietary/odm/etc/init/vendor.oplus.hardware.biometrics.fingerprintpay@1.0-service.rc:$(TARGET_COPY_OUT_ODM)/etc/init/vendor.oplus.hardware.biometrics.fingerprintpay@1.0-service.rc \
+     vendor/oneplus/sm8850-common/proprietary/odm/etc/izat.conf:$(TARGET_COPY_OUT_ODM)/etc/izat.conf \
+     vendor/oneplus/sm8850-common/proprietary/odm/etc/oem_TDD-BYPASS_platfrom_license.pfm:$(TARGET_COPY_OUT_ODM)/etc/oem_TDD-BYPASS_platfrom_license.pfm \
+     vendor/oneplus/sm8850-common/proprietary/odm/etc/oem_TDD-BYPASS_platfrom_trail_license.pfm:$(TARGET_COPY_OUT_ODM)/etc/oem_TDD-BYPASS_platfrom_trail_license.pfm \
+@@ -1210,7 +1107,6 @@ PRODUCT_PACKAGES += \
+     libdmtp-protos-lite \
+     libdmtp \
+     libdmtpclient \
+-    libifaa_factory \
+     libimsortcapis \
+     libipc-framework \
+     libipcapis \
+@@ -1285,7 +1181,6 @@ PRODUCT_PACKAGES += \
+     device_manifest_subsys.xml \
+     manifest_oplus_esim.xml \
+     manifest_oplus_fingerprint_aidl_v3.xml \
+-    manifest_oplus_ifaa.xml \
+     secure_element-service.xml \
+     secure_element_omapi_service.xml \
+     adpl \
+@@ -1324,7 +1219,6 @@ PRODUCT_PACKAGES += \
+     subsys_daemon \
+     vendor-oplus-hardware-touch-V2-hbp5-service \
+     vendor.oplus.hardware.biometrics.fingerprint@2.1-service_uff \
+-    vendor.oplus.hardware.biometrics.fingerprintpay@1.0-service \
+     vendor.oplus.hardware.esim@1.0-service \
+     init.subsys
+ 

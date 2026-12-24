@@ -1,0 +1,231 @@
+import hashlib
+import importlib.util
+import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("device_apply", ROOT / "device/apply.py")
+a = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(a)
+LISTS = {"system_dlkm": ["zram.ko"], "vendor_boot": ["ufs.ko"], "recovery": ["ufs.ko", "touch.ko"], "vendor_dlkm": ["touch.ko", "wifi.ko"]}
+
+
+def git(repo, *args):
+    return subprocess.run(["git", "-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.org", *args],
+                          check=True, capture_output=True, text=True).stdout
+
+
+def make_repo(path, files):
+    for name, text in files.items():
+        (path / name).parent.mkdir(parents=True, exist_ok=True)
+        (path / name).write_text(text)
+    git(path, "init", "-q")
+    git(path, "add", "-A")
+    git(path, "commit", "-q", "--no-gpg-sign", "-m", "x")
+    return git(path, "rev-parse", "HEAD").strip()
+
+
+def make_patch(repo, name, old, new):
+    path = repo / name
+    path.write_text(path.read_text().replace(old, new))
+    text = git(repo, "diff")
+    git(repo, "checkout", "-q", "--", ".")
+    return "From: someone\nSubject: why\n---\n" + text
+
+
+@pytest.fixture
+def world(tmp_path):
+    """A small source tree and a small copy of this project that changes it."""
+    top, port = tmp_path / "top", tmp_path / "port"
+    lines = "".join(f"line {i}\n" for i in range(20))
+    core = make_repo(top / "system/core", {"rootdir/etc/hosts": "127.0.0.1       localhost\n::1             ip6-localhost\n", "a.cpp": lines})
+    device = make_repo(top / "device/x", {"x.mk": lines, "radio/abl.txt": "firmware", "old.mk": "x"})
+    for folder in ("manifest", "patches/system/core", "device/patches/device/x", "device/overlay/vendor/y", "hosts"):
+        (port / folder).mkdir(parents=True)
+    (port / "manifest/infiniti.xml").write_text(f'<manifest><project path="device/x" name="o/x" revision="{device}"/></manifest>')
+    (port / "patches/pins.txt").write_text(f"# note\nsystem/core {core}\n")
+    (port / "patches/system/core/0001-a.patch").write_text(make_patch(top / "system/core", "a.cpp", "line 9\n", "line nine\n"))
+    (port / "device/patches/device/x/0001-b.patch").write_text(make_patch(top / "device/x", "x.mk", "line 3\n", ""))
+    (port / "device/remove.txt").write_text("# note\ndevice/x radio\ndevice/x old.mk\n")
+    (port / "device/overlay/vendor/y/Android.bp").write_text("extra")
+    shutil.copy(ROOT / "device/apply.py", port / "device")
+    shutil.copy(ROOT / "device/apply.sh", port / "device")
+    shutil.copy(ROOT / "hosts/generate.py", port / "hosts")
+    data = "".join(f"0.0.0.0 ad{i}.example.com\n" for i in range(6000)) + "0.0.0.0 bank.example.org\n"
+    (port / "hosts/allow.txt").write_text("bank.example.org\n")
+    (port / "hosts/sources.json").write_text(json.dumps({"repository": "o/r", "commit": "c", "lists": [
+        {"path": "list", "sha256": hashlib.sha256(data.encode()).hexdigest(), "credit": "t"}]}))
+    (top / a.HOSTS_SOURCES).mkdir(parents=True)
+    (top / a.HOSTS_SOURCES / "list").write_text(data)
+    uapi = top / "bionic/libc/kernel"
+    for folder in ("uapi/linux", "uapi/asm-arm64", "android/uapi"):
+        (uapi / folder).mkdir(parents=True)
+    (uapi / "uapi/linux/types.h").write_text("bionic")
+    return top, port
+
+
+@pytest.fixture
+def kernel(tmp_path):
+    folder = tmp_path / "kernel"
+    for sub in ("dtb", "modules/net", "include/linux"):
+        (folder / sub).mkdir(parents=True)
+    for name in ("Image", "dtbo.img", "dtb/a.dtb", "system_dlkm.modules.blocklist", "include/linux/types.h",
+                 *(f"include/{h}" for h in a.NEEDED_HEADERS)):
+        (folder / name).parent.mkdir(parents=True, exist_ok=True)
+        (folder / name).write_text(name)
+    for name in ("zram", "ufs", "touch", "net/wifi", "spare"):
+        (folder / f"modules/{name}.ko").write_text(name)
+    for place, names in LISTS.items():
+        (folder / f"modules.load.{place}").write_text("\n".join(names) + "\n")
+    return folder
+
+
+def run(port, *args):
+    return subprocess.run(["bash", port / "device/apply.sh", *args], capture_output=True, text=True)
+
+
+def test_whole_run_and_repeat(world, kernel):
+    top, port = world
+    results = []
+    for _ in range(2):
+        done = run(port, top, kernel)
+        assert done.returncode == 0, done.stderr
+        results.append({p.relative_to(top): p.read_bytes() for p in top.rglob("*") if p.is_file() and ".git" not in p.parts})
+    assert results[0] == results[1]
+    assert "line nine" in (top / "system/core/a.cpp").read_text()
+    hosts = (top / "system/core/rootdir/etc/hosts").read_text()
+    assert ":: ad1.example.com" in hosts and "bank.example.org" not in hosts
+    assert not (top / "device/x/radio").exists() and not (top / "device/x/old.mk").exists()
+    assert (top / "vendor/y/Android.bp").read_text() == "extra"
+    out = top / a.KERNEL
+    assert {p: {f.name for f in (out / p).iterdir()} for p in ("system_dlkm", "vendor_ramdisk", "vendor_dlkm")} == {
+        "system_dlkm": {"zram.ko"}, "vendor_ramdisk": {"ufs.ko", "touch.ko"}, "vendor_dlkm": {"touch.ko", "wifi.ko", "spare.ko"}}
+    headers = top / a.HEADERS / "include"
+    assert (headers / "linux/msm_ipa.h").exists() and not (headers / "linux/types.h").exists()
+    key = top / a.AVB_KEY
+    assert key.stat().st_mode & 0o777 == 0o600 and b"PRIVATE" in key.read_bytes()
+
+
+def test_stale_kernel_files_do_not_survive(world, kernel):
+    top, port = world
+    assert run(port, top, kernel).returncode == 0
+    (kernel / "modules/spare.ko").unlink()
+    assert run(port, top, kernel).returncode == 0
+    assert not (top / a.KERNEL / "vendor_dlkm/spare.ko").exists()
+
+
+def test_changed_port_is_applied_again_from_the_pinned_files(world):
+    top, port = world
+    assert run(port, "--patches-only", top).returncode == 0
+    (port / "patches/system/core/0001-a.patch").unlink()
+    (port / "device/remove.txt").write_text("device/x radio\n")
+    assert run(port, "--patches-only", top).returncode == 0
+    assert "line 9\n" in (top / "system/core/a.cpp").read_text() and (top / "device/x/old.mk").exists()
+
+
+def refuse(world, message, kernel=None):
+    top, port = world
+    before = {r: a.snapshot(top / r) for r in ("system/core", "device/x")}
+    done = run(port, *([top, kernel] if kernel else ["--patches-only", top]))
+    assert done.returncode and message in done.stderr, done.stderr
+    return before == {r: a.snapshot(top / r) for r in before}
+
+
+def test_edited_files_are_refused_and_kept(world):
+    (world[0] / "device/x/x.mk").write_text("mine")
+    assert refuse(world, "not from this script")
+
+
+def test_untracked_files_are_refused(world):
+    (world[0] / "device/x/new").write_text("mine")
+    assert refuse(world, "not from this script")
+
+
+def test_wrong_commit_is_refused(world):
+    git(world[0] / "device/x", "commit", "-q", "--no-gpg-sign", "--allow-empty", "-m", "y")
+    assert refuse(world, "expected")
+
+
+@pytest.mark.parametrize("old,new", [("line 9", "line 99"), ("line 0\n", "line 0\nmoved\n")])
+def test_patch_that_does_not_fit_exactly_changes_nothing(world, old, new):
+    top, port = world
+    core = top / "system/core"
+    (core / "a.cpp").write_text((core / "a.cpp").read_text().replace(old, new, 1))
+    git(core, "commit", "-q", "--no-gpg-sign", "-a", "-m", "y")
+    (port / "patches/pins.txt").write_text(f"system/core {git(core, 'rev-parse', 'HEAD')}")
+    assert refuse(world, "do not apply exactly")
+
+
+def test_missing_firmware_folder_is_reported(world):
+    (world[1] / "device/remove.txt").write_text("device/x nothing\n")
+    assert refuse(world, "not there")
+
+
+def test_unpinned_patch_is_refused(world):
+    (world[1] / "patches/pins.txt").write_text("")
+    assert refuse(world, "no pinned commit")
+
+
+def test_tampered_blocklist_stops_before_changes(world):
+    (world[0] / a.HOSTS_SOURCES / "list").write_text("0.0.0.0 x.com\n")
+    assert refuse(world, "SHA-256")
+
+
+@pytest.mark.parametrize("name", ["Image", "dtbo.img", "dtb/a.dtb", "modules.load.recovery", "include/linux/msm_ipa.h"])
+def test_incomplete_kernel_is_refused(world, kernel, name):
+    (kernel / name).unlink()
+    refuse(world, "kernel folder lacks", kernel)
+
+
+def test_unbuilt_and_repeated_drivers_are_refused(world, kernel):
+    (kernel / "modules/copy").mkdir()
+    (kernel / "modules/copy/ufs.ko").write_text("x")
+    refuse(world, "two copies of ufs.ko", kernel)
+    shutil.rmtree(kernel / "modules/copy")
+    (kernel / "modules/ufs.ko").unlink()
+    refuse(world, "not built", kernel)
+
+
+def test_kernel_folder_is_required(world):
+    assert "KERNEL_DIR" in run(world[1], world[0]).stderr
+
+
+def test_project_files_are_consistent():
+    work = a.plan(ROOT)
+    assert "vendor/oneplus/infiniti" in work and "radio" in a.removals(ROOT)["vendor/oneplus/infiniti"]
+    added = [line for p in (ROOT / "device/patches").rglob("*.patch") for line in p.read_text().splitlines()
+             if line.startswith("+") and not line.startswith("+++")]
+    text = "\n".join(added)
+    assert "testkey" not in text and "--flags" not in text and "permissive" not in text and "setenforce" not in text
+    for patch in (ROOT / "patches").rglob("*.patch"):
+        head = patch.read_text().split("\n---\n")[0]
+        assert head.startswith("From") and "Subject:" in head and "Licence:" in head and "Origin:" in head, patch
+
+
+@pytest.mark.skipif(not os.environ.get("PORT_TREE"), reason="PORT_TREE must point to a source tree after apply.py")
+def test_real_product_makefiles(tmp_path):
+    """Needs only the added repositories. Checks the variables that decide what is built."""
+    top = Path(os.environ["PORT_TREE"])
+    (tmp_path / "key").write_text("")
+
+    def make(*args):
+        return subprocess.run(["make", "-f", ROOT / "device/lint_product.mk", *args], cwd=top, capture_output=True, text=True)
+    done = make(f"INFINITI_AVB_KEY={tmp_path / 'key'}")
+    assert done.returncode == 0, done.stderr
+    values = dict(x.split("=", 1) for x in done.stdout.splitlines() if "=" in x)
+    partitions = set(values["AB_OTA_PARTITIONS"].split())
+    assert partitions == set("boot dtbo init_boot odm product pvmfw recovery system system_dlkm system_ext vbmeta vbmeta_system "
+                             "vbmeta_vendor vendor vendor_boot vendor_dlkm".split())
+    assert "BOARD_AVB_MAKE_VBMETA_IMAGE_ARGS" not in values and "TARGET_2ND_ARCH" not in values
+    packages = {x[4:].strip() for x in done.stdout.splitlines() if x.startswith("PKG ")}
+    assert not {p for p in packages if any(w in p.lower() for w in ("wfd", "trustedui", "euicc", "qcc_", "lineage", "ifaa"))}
+    assert {"android.hardware.power-service-qti", "android.hardware.nfc2-service.nxp"} <= packages
+    own = ("device/oneplus", "hardware/oplus", "hardware/qcom-caf", "vendor/qcom")
+    copied = [x[5:].split(":")[0] for x in done.stdout.splitlines() if x.startswith("COPY ")]
+    assert [c for c in copied if c.startswith(own) and not (top / c).exists()] == []
+    assert "Run device/apply.sh" in make("INFINITI_AVB_KEY=absent").stderr

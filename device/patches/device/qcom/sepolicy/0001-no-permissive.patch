@@ -1,0 +1,17 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: remove a permissive test domain
+
+Licence: the same as the files it changes
+---
+diff --git a/generic/private/qti-testscripts.te b/generic/private/qti-testscripts.te
+index 23819b83d3843f649e162c438101038372884910..57c3777da52e5378261425b72055f6732b2de0ed 100644
+--- a/generic/private/qti-testscripts.te
++++ b/generic/private/qti-testscripts.te
+@@ -31,7 +31,6 @@ type qti-testscripts_exec, system_file_type, exec_type, file_type;
+ type qti-testscripts, domain, mlstrustedsubject;
+ userdebug_or_eng(`
+   typeattribute  qti-testscripts coredomain;
+-  permissive qti-testscripts;
+   init_daemon_domain(qti-testscripts)
+ 
+   #this is shell scripts and need /system/bin/sh

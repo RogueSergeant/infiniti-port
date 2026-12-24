@@ -1,0 +1,19 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: add missing standard headers
+
+Licence: the same as the files it changes
+---
+diff --git a/aidl/VibratorSelector/VibratorSelector.h b/aidl/VibratorSelector/VibratorSelector.h
+index 3076c444be6c6080ab0b7e3650c85b0cb3520d91..9aacc5b2658bb5acb04937d9af9fb20abd342e9f 100644
+--- a/aidl/VibratorSelector/VibratorSelector.h
++++ b/aidl/VibratorSelector/VibratorSelector.h
+@@ -36,6 +36,9 @@
+ #ifndef VIBRATOR_SELECTOR_H
+ #define VIBRATOR_SELECTOR_H
+ 
++#include <cstdint>
++#include <memory>
++#include <string>
+ #include <vector>
+ #include <expat.h>
+ 

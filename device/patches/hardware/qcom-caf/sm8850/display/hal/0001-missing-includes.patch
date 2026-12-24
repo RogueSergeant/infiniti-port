@@ -1,0 +1,18 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: add missing standard headers
+
+Licence: the same as the files it changes
+---
+diff --git a/services/config/src/device_impl.h b/services/config/src/device_impl.h
+index dd0e53644859344f6ce0a1463c1f7b30f9e2c06c..b4c190fe604e99139e38ab2981f87ba8c933e3fb 100644
+--- a/services/config/src/device_impl.h
++++ b/services/config/src/device_impl.h
+@@ -74,6 +74,8 @@
+ #include <utility>
+ #include <string>
+ #include <vector>
++#include <memory>
++#include <mutex>
+ #include <shared_mutex>
+ 
+ #include "opcode_types.h"

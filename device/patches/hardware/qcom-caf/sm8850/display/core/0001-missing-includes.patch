@@ -1,0 +1,17 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: add a missing standard header
+
+Licence: the same as the files it changes
+---
+diff --git a/sdmclient/cpuhint.h b/sdmclient/cpuhint.h
+index 25e4412ff4e7f8ccfd69b2e176b2d403ba0bf97b..365b406b54d8659fed7ab24ff7f209a69172f61f 100644
+--- a/sdmclient/cpuhint.h
++++ b/sdmclient/cpuhint.h
+@@ -38,6 +38,7 @@
+ 
+ #include <core/sdm_types.h>
+ #include <utils/sys.h>
++#include <mutex>
+ #include "sdm_common.h"
+ #include "sdm_compositor_callbacks.h"
+ 

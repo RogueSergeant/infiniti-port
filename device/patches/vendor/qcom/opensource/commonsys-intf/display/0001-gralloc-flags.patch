@@ -1,0 +1,68 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: set the buffer layout flags in the headers, so every user agrees
+
+Licence: the same as the files it changes
+---
+diff --git a/Android.bp b/Android.bp
+index f345066b9cc7f1b04a7d582d56e16ab9cacd0ec8..22955cc545f49649b93a44584e8c1abd9dfd8966 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -4,16 +4,6 @@ soong_namespace {
+ cc_library_headers {
+     name: "display_intf_headers",
+     vendor_available: true,
+-    export_cflags: select(soong_config_variable("qtidisplay", "gralloc_handle_has_custom_content_md_reserved_size"), {
+-        "true": ["-DGRALLOC_HANDLE_HAS_CUSTOM_CONTENT_MD_RESERVED_SIZE"],
+-        default: [],
+-    }) + select(soong_config_variable("qtidisplay", "gralloc_handle_has_reserved_size"), {
+-        "true": ["-DGRALLOC_HANDLE_HAS_RESERVED_SIZE"],
+-        default: [],
+-    }) + select(soong_config_variable("qtidisplay", "gralloc_handle_has_ubwcp_format"), {
+-        "true": ["-DGRALLOC_HANDLE_HAS_UBWCP_FORMAT"],
+-        default: [],
+-    }),
+     export_include_dirs: [
+         "gralloc",
+         "include",
+diff --git a/gralloc/QtiGrallocPriv.h b/gralloc/QtiGrallocPriv.h
+index 2d2debda4011bfbb70c85b72deaf219fca1adba3..a72995544d5aa9bea33abd3a52e9954560c206ff 100644
+--- a/gralloc/QtiGrallocPriv.h
++++ b/gralloc/QtiGrallocPriv.h
+@@ -36,6 +36,16 @@
+  * SPDX-License-Identifier: BSD-3-Clause-Clear
+  */
+ 
++#ifndef GRALLOC_HANDLE_HAS_CUSTOM_CONTENT_MD_RESERVED_SIZE
++#define GRALLOC_HANDLE_HAS_CUSTOM_CONTENT_MD_RESERVED_SIZE 1
++#endif
++#ifndef GRALLOC_HANDLE_HAS_RESERVED_SIZE
++#define GRALLOC_HANDLE_HAS_RESERVED_SIZE 1
++#endif
++#ifndef GRALLOC_HANDLE_HAS_UBWCP_FORMAT
++#define GRALLOC_HANDLE_HAS_UBWCP_FORMAT 1
++#endif
++
+ #ifndef __QTIGRALLOCPRIV_H__
+ #define __QTIGRALLOCPRIV_H__
+ 
+diff --git a/gralloc/gr_priv_handle.h b/gralloc/gr_priv_handle.h
+index 61c858568e109a732e2362617658612293f283d9..d7657a28ea3fb0cecb8da922261647956702075b 100644
+--- a/gralloc/gr_priv_handle.h
++++ b/gralloc/gr_priv_handle.h
+@@ -23,6 +23,16 @@
+ * SPDX-License-Identifier: BSD-3-Clause-Clear
+ */
+ 
++#ifndef GRALLOC_HANDLE_HAS_CUSTOM_CONTENT_MD_RESERVED_SIZE
++#define GRALLOC_HANDLE_HAS_CUSTOM_CONTENT_MD_RESERVED_SIZE 1
++#endif
++#ifndef GRALLOC_HANDLE_HAS_RESERVED_SIZE
++#define GRALLOC_HANDLE_HAS_RESERVED_SIZE 1
++#endif
++#ifndef GRALLOC_HANDLE_HAS_UBWCP_FORMAT
++#define GRALLOC_HANDLE_HAS_UBWCP_FORMAT 1
++#endif
++
+ #ifndef __GR_PRIV_HANDLE_H__
+ #define __GR_PRIV_HANDLE_H__
+ 

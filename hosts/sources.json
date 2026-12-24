@@ -1,0 +1,8 @@
+{
+ "repository": "StevenBlack/hosts",
+ "commit": "8066d290cd6a2e677e9f1540dc717a7f66a8ddf0",
+ "lists": [
+  {"path": "data/StevenBlack/hosts", "sha256": "e22c4e20575a71e8a82763bb95c7bda721836cc3703c058225d1409de59b466d", "credit": "Copyright (c) 2026 Steven Black, MIT Licence"},
+  {"path": "data/adaway.org/hosts", "sha256": "6a5014de43a796b72fe3ed190b45fb4754a808361c5e59212a40f47d9ff1b86f", "credit": "AdAway, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://adaway.org/"}
+ ]
+}
