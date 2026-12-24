@@ -1,0 +1,201 @@
+#!/usr/bin/env bash
+# Build everything in order, inside the container. Stops at the first failure. Run it again to continue.
+# Usage: build.sh [--dry-run] [--until STAGE] WORK_DIR KEYS_DIR
+# Stages: sources verify emulator kernel-A kernel-B kernel-C system sign check
+# A finished stage is skipped, unless its inputs or an earlier stage it uses have changed.
+set -euo pipefail
+
+stages=(sources verify emulator kernel-A kernel-B kernel-C system sign check)
+usage="Usage: build.sh [--dry-run] [--until STAGE] WORK_DIR KEYS_DIR"
+fail() { echo "$*" >&2; exit 1; }
+original=("$@")
+dry=
+until=check
+while [[ ${1:-} == --* ]]; do
+  case $1 in
+    --dry-run) dry=1; shift ;;
+    --until) until=${2:?$usage}; shift 2 ;;
+    *) fail "$usage" ;;
+  esac
+done
+[[ " ${stages[*]} " == *" $until "* ]] || fail "Unknown stage: $until"
+work=${1:?$usage}
+keys=${2:?$usage}
+repo=$(cd "$(dirname "$0")/.." && pwd)
+src=$work/grapheneos
+common=device/oneplus/sm8850-common
+
+# Files of ours that each stage uses. A change in them makes the stage run again.
+inputs() {
+  case $1 in
+    sources) echo manifest/graphene.env manifest/infiniti.xml ;;
+    verify) echo manifest/graphene.env manifest/infiniti.xml manifest/verify.py ;;
+    emulator) echo manifest/graphene.env scripts/emulator_test.sh ;;
+    kernel-*) echo kernel/build_full.sh kernel/sources.json kernel/patches scripts/check_modules.py scripts/elf64.py ;;
+    system) echo device/apply.sh device patches hosts ;;
+    sign) echo scripts/sign.sh scripts/sign_inside.sh scripts/sign_args.py scripts/check_keys.sh ;;
+    check) echo scripts/check_release.py scripts/check_avb.py scripts/check_modules.py scripts/check_ota.py \
+      scripts/check_system.py scripts/sparse.py scripts/elf64.py scripts/stock_baseline.json scripts/public_test_keys.json ;;
+  esac
+}
+
+# Earlier stages whose results a stage uses.
+needs() {
+  case $1 in
+    verify | emulator) echo sources ;;
+    system) echo verify kernel-C ;;
+    sign) echo system ;;
+    check) echo sign kernel-C ;;
+  esac
+}
+
+fingerprint() {
+  local files need
+  read -ra files < <(inputs "$1" | tr '\n' ' ')
+  {
+    (cd "$repo" && find "${files[@]}" -type f -not -name '*.pyc' -print0 | LC_ALL=C sort -z | xargs -0 openssl dgst -sha256 -r)
+    for need in $(needs "$1"); do cat "$work/state/$need" 2>/dev/null || echo "$need not done"; done
+  } | openssl dgst -sha256 -r | cut -d' ' -f1
+}
+
+check_inputs() {
+  local stage file missing=0
+  for stage in "${stages[@]}"; do
+    for file in $(inputs "$stage"); do
+      if [[ ! -e $repo/$file ]] || [[ -d $repo/$file && -z $(find "$repo/$file" -type f | head -1) ]]; then
+        echo "$stage: $file is missing"
+        missing=1
+      elif [[ $file == *.sh ]]; then
+        bash -n "$repo/$file" || missing=1
+      elif [[ $file == *.py ]]; then
+        python3 -c 'import ast, sys; ast.parse(open(sys.argv[1]).read())' "$repo/$file" || { echo "$stage: $file is broken"; missing=1; }
+      elif [[ $file == *.json ]]; then
+        python3 -m json.tool "$repo/$file" >/dev/null || { echo "$stage: $file is broken"; missing=1; }
+      elif [[ $file == *.xml ]]; then
+        python3 -c 'import sys, xml.etree.ElementTree as e; e.parse(sys.argv[1])' "$repo/$file" 2>/dev/null || { echo "$stage: $file is broken"; missing=1; }
+      fi
+    done
+  done
+  if [[ -f $repo/manifest/graphene.env ]]; then
+    grep -qE '^GRAPHENE_TAG=[0-9]{10}$' "$repo/manifest/graphene.env" || { echo "sources: GRAPHENE_TAG is not set properly"; missing=1; }
+    grep -qE '^GRAPHENE_MANIFEST_COMMIT=[0-9a-f]{40}$' "$repo/manifest/graphene.env" || { echo "sources: GRAPHENE_MANIFEST_COMMIT is not set properly"; missing=1; }
+  fi
+  return $missing
+}
+
+value() { sed -n "s/^$1=//p" "$repo/manifest/graphene.env"; }
+
+run_sources() {
+  local tag commit
+  tag=$(value GRAPHENE_TAG)
+  commit=$(value GRAPHENE_MANIFEST_COMMIT)
+  mkdir -p "$src"
+  cd "$src"
+  repo init -u https://github.com/GrapheneOS/platform_manifest.git -b "refs/tags/$tag" --depth=1 --no-clone-bundle
+  [[ $(git -C .repo/manifests rev-parse HEAD) == "$commit" ]] || fail "The GrapheneOS source list is not the expected version"
+  mkdir -p .repo/local_manifests
+  cp "$repo/manifest/infiniti.xml" .repo/local_manifests/
+  git lfs install --skip-repo
+  repo sync -c -j8 --no-tags --no-clone-bundle --fail-fast --retry-fetches=3
+}
+
+run_verify() {
+  git -C "$src/.repo/manifests" fetch -q origin "refs/tags/$(value GRAPHENE_TAG):refs/tags/$(value GRAPHENE_TAG)"
+  python3 "$repo/manifest/verify.py" tag "$src/.repo/manifests"
+  python3 "$repo/manifest/verify.py" paths "$src/.repo/manifests"
+  python3 "$repo/manifest/verify.py" commits
+  cd "$src"
+  # Every checkout must be exactly the listed version.
+  repo forall -c 'test "$(git rev-parse HEAD)" = "$(git rev-parse "$REPO_LREV^{commit}")" || { echo "$REPO_PATH differs" >&2; exit 1; }'
+}
+
+# The Android build tools do not work with bash's strict settings, so each step is checked by hand.
+android() {
+  (
+    set +eu +o pipefail
+    cd "$src" || exit 1
+    source build/envsetup.sh >/dev/null
+    lunch "$1" || exit 1
+    shift
+    "$@"
+  )
+}
+
+run_emulator() {
+  android sdk_phone64_x86_64-cur-user m
+  android sdk_phone64_x86_64-cur-user bash "$repo/scripts/emulator_test.sh"
+}
+
+run_kernel() {
+  bash "$repo/kernel/build_full.sh" "$1" "$work/kernel-src-$1" "$work/kernel-$1"
+  python3 "$repo/scripts/check_modules.py" "$work/kernel-$1"
+}
+
+run_system() {
+  bash "$repo/device/apply.sh" "$src" "$work/kernel-C"
+  [[ -s $work/build_number ]] || date -u +%Y%m%d00 > "$work/build_number"
+  BUILD_NUMBER=$(<"$work/build_number")
+  export BUILD_NUMBER
+  android infiniti-cur-user m target-files-package otatools-package
+  mkdir -p "$work/unsigned"
+  cp "$src"/out/target/product/infiniti/obj/PACKAGING/target_files_intermediates/infiniti*target_files.zip "$work/unsigned/target_files.zip"
+  cp "$src"/out/host/linux-x86/obj/ETC/otatools-package*/otatools-package* "$work/unsigned/otatools.zip"
+}
+
+run_sign() {
+  [[ -n ${KEY_PASSPHRASE:-} ]] || { read -rsp "Key passphrase: " KEY_PASSPHRASE; echo; export KEY_PASSPHRASE; }
+  bash "$repo/scripts/check_keys.sh" "$keys"
+  set_aside "$work/signed"
+  bash "$repo/scripts/sign.sh" "$work/unsigned" "$keys" "$work/signed"
+}
+
+run_check() {
+  set_aside "$work/unpacked"
+  mkdir "$work/unpacked"
+  unzip -q "$work/signed/target_files.zip" -d "$work/unpacked"
+  python3 "$repo/scripts/check_release.py" "$work/unpacked" "$work/signed/ota.zip" --keys "$keys" \
+    --avbtool "$src/external/avb/avbtool.py" --kernel "$work/kernel-C" --module-lists "$src/$common" --report "$work/report.json"
+}
+
+# Keep one older copy instead of deleting results.
+set_aside() {
+  [[ -e $1 ]] || return 0
+  rm -rf "${1:?}.old"
+  mv "$1" "$1.old"
+}
+
+check_inputs || fail "Some inputs are missing or broken"
+if [[ $dry ]]; then
+  for stage in "${stages[@]}"; do
+    [[ -f $work/state/$stage && $(<"$work/state/$stage") == "$(fingerprint "$stage")" ]] && echo "$stage: done" || echo "$stage: would run"
+    [[ $stage != "$until" ]] || break
+  done
+  exit
+fi
+
+if [[ -z ${BUILD_LOCKED:-} ]]; then
+  export BUILD_LOCKED=1
+  exec python3 "$repo/scripts/with_lock.py" "${BUILD_LOCK:-$HOME/.infiniti-build.lock}" bash "$0" "${original[@]}"
+fi
+
+[[ $(uname -sm) == "Linux x86_64" || -n ${BUILD_TEST:-} ]] || fail "Run this on the PC, inside the container"
+mkdir -p "$work/state" "$work/logs"
+work=$(cd "$work" && pwd)
+src=$work/grapheneos
+for stage in "${stages[@]}"; do
+  print=$(fingerprint "$stage")
+  if [[ -f $work/state/$stage && $(<"$work/state/$stage") == "$print" ]]; then
+    echo "$stage: already done"
+  else
+    rm -f "$work/state/$stage"
+    echo "$stage: started, log in $work/logs/$stage.log"
+    case $stage in
+      sign) run_sign ;; # needs the keyboard for the passphrase
+      kernel-*) (run_kernel "${stage#kernel-}") > "$work/logs/$stage.log" 2>&1 ;;
+      *) ("run_$stage") > "$work/logs/$stage.log" 2>&1 ;;
+    esac
+    echo "$print" > "$work/state/$stage"
+    echo "$stage: finished"
+  fi
+  [[ $stage != "$until" ]] || break
+done

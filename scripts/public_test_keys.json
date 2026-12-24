@@ -1,0 +1,20 @@
+{
+ "source": "GrapheneOS tag 2026121600: external/avb/test/data (SHA-1 of the encoded public key) and build/make/target/product/security (SHA-256 of the certificate)",
+ "avb_sha1": {
+  "cdbb77177f731920bbe0a0f94f84d9038ae0617d": "testkey_rsa2048",
+  "2597c218aae470a130f61162feaae70afd97f011": "testkey_rsa4096",
+  "5227b569de003adc7f8ec3fc03e05dfbd969abad": "testkey_rsa8192"
+ },
+ "cert_sha256": {
+  "a6ccc500ff0e7421200eb66a7fe174ef1b00e52ca91727070cbedf061ff76c35": "bluetooth",
+  "ce7b2b47ae2b7552c8f92cc29124279883041fb623a5f194a82c9bf15d492aa0": "cts_uicc_2021",
+  "cb8b7b48f132174850cb584d34593f2f1679e94f53b99fc2404003b498365ebf": "gmscompat_lib",
+  "465983f7791f2abeb43ea2cbdc7f21a8260b72bc08a55c839fc1a43bc741a81e": "media",
+  "e1dbadce60dc080d15b58a014b0dcf9400e24de23fa00b287a5a982bfebda2ee": "networkstack",
+  "fae9122a8721d6e2a196d2224dffcf773c9127e2bb956cbddb40b009192ffdfd": "nfc",
+  "c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8": "platform",
+  "abf21f9e2af1d881cc673fddcefa6ed9c269a437bd64b279cf45844cfd589126": "sdk_sandbox",
+  "28bbfe4a7b97e74681dc55c2fbb6ccb8d6c74963733f6af6ae74d8c3a6e879fd": "shared",
+  "a40da80a59d170caa950cf15c18c454d47a39b26989d8b640ecd745ba71bf5dc": "testkey"
+ }
+}
