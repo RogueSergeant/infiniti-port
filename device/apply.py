@@ -29,7 +29,7 @@ KERNEL = "vendor/oneplus/infiniti-kernel"
 HEADERS = "vendor/oneplus/infiniti-kernel-headers"
 PLACES = ("system_dlkm", "vendor_boot", "recovery", "vendor_dlkm")
 COMMON = "device/oneplus/sm8850-common"
-TREE_LISTS = {"modules.load": "vendor_dlkm", "modules.load.vendor_boot": "vendor_ramdisk", "modules.load.recovery": "vendor_ramdisk"}
+TREE_LISTS = {"modules.load": "vendor_dlkm", "modules.load.vendor_boot": "vendor_boot", "modules.load.recovery": "recovery"}
 STATE = ".infiniti-applied.json"
 HOSTS_REPO, HOSTS = "system/core", "rootdir/etc/hosts"
 HOSTS_SOURCES = "out/infiniti-hosts"
@@ -284,8 +284,24 @@ def check_reach(drivers, folders, first):
         raise ApplyError(f"drivers that could not load: {problems}")
 
 
+def check_tree_lists(top, lists):
+    """Android loads what the device tree's lists say, but we check the kernel folder's, so they must be the same.
+    system_dlkm has no list in the device tree: the build uses the one we copy from the kernel folder."""
+    if not (top / COMMON).is_dir():  # only in tests: patch_all stops without it
+        return
+    for name, place in TREE_LISTS.items():
+        path = top / COMMON / name
+        if not path.is_file():
+            raise ApplyError(f"{COMMON}/{name} is missing")
+        tree, kernel = load_list(path), lists[place]
+        if tree != kernel:
+            detail = (f"only in the device tree {sorted(set(tree) - set(kernel))}, only in the kernel folder {sorted(set(kernel) - set(tree))}"
+                      if set(tree) != set(kernel) else "the order or number of entries differs")
+            raise ApplyError(f"{COMMON}/{name} does not match the kernel's {place} load list: {detail}")
+
+
 def sort_modules(kernel, excluded):
-    """{folder: {name: file}}. Drivers in no list go to vendor_dlkm, where the vendor can load them on demand."""
+    """({folder: {name: file}}, {place: load list without excluded drivers}). Drivers in no list go to vendor_dlkm, where the vendor can load them on demand."""
     files = {}
     for path in sorted(kernel.glob("modules/**/*.ko")):
         if path.name in files:
@@ -302,7 +318,7 @@ def sort_modules(kernel, excluded):
     folders = {place: {n: files[n] for n in sorted(names)}
                for place, names in (("system_dlkm", system), ("vendor_ramdisk", ramdisk), ("vendor_dlkm", vendor))}
     check_reach(drivers, folders, set(lists["vendor_boot"]))
-    return folders
+    return folders, lists
 
 
 def fresh(path):
@@ -319,13 +335,8 @@ def import_kernel(top, kernel):
     trees = sorted(kernel.glob("dtb/*.dtb"))
     if absent or not trees:
         raise ApplyError(f"kernel folder lacks {absent or 'dtb/*.dtb'}")
-    folders = sort_modules(kernel, read_excluded(HERE / "exclude_drivers.txt"))
-    # The build reads the load lists in the device tree, not the kernel folder's.
-    for name, place in TREE_LISTS.items():
-        path = top / COMMON / name
-        lost = sorted(set(load_list(path)) - folders[place].keys()) if path.is_file() else []
-        if lost:
-            raise ApplyError(f"{COMMON}/{name} lists drivers that are not in {place}: {lost}")
+    folders, lists = sort_modules(kernel, read_excluded(HERE / "exclude_drivers.txt"))
+    check_tree_lists(top, lists)
     out = fresh(top / KERNEL)
     for name in ("Image", "dtbo.img", "system_dlkm.modules.blocklist", "modules.load.system_dlkm"):
         shutil.copy(kernel / name, out / name)

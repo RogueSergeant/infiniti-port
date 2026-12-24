@@ -296,16 +296,76 @@ def test_unreadable_driver_is_refused(world, kernel, data):
     refuse(world, "cannot read driver spare.ko", kernel)
 
 
-@pytest.mark.parametrize("name, driver_name", [("modules.load", "listed-test.ko"), ("modules.load.recovery", "wifi.ko"), ("modules.load.vendor_boot", "absent.ko")])
-def test_device_tree_list_must_match_the_shipped_drivers(world, test_drivers, name, driver_name):
-    """The build reads the lists in the device tree, so a driver left out here must be gone from them too."""
+TREE_NAMES = {"modules.load": "vendor_dlkm", "modules.load.vendor_boot": "vendor_boot", "modules.load.recovery": "recovery"}
+
+
+@pytest.fixture
+def tree_lists(world, test_drivers):
+    """The device tree's own lists: the same as the kernel folder's, without the driver we leave out."""
     folder = world[0] / a.COMMON
     folder.mkdir(parents=True)
-    good = "touch.ko\n" if name != "modules.load.vendor_boot" else "ufs.ko\n"
-    (folder / name).write_text(good)
-    assert run(world[1], world[0], test_drivers).returncode == 0
-    (folder / name).write_text(good + driver_name + "\n")
-    refuse(world, "lists drivers that are not in", test_drivers)
+    with (test_drivers / "modules.load.vendor_boot").open("a") as f:
+        f.write("spare.ko\n")
+    for name, place in TREE_NAMES.items():
+        text = (test_drivers / f"modules.load.{place}").read_text()
+        (folder / name).write_text(text.replace("listed-test.ko\n", ""))
+    return folder
+
+
+def test_matching_load_lists_pass(world, test_drivers, tree_lists):
+    assert "listed-test.ko" in (test_drivers / "modules.load.vendor_dlkm").read_text()
+    done = run(world[1], world[0], test_drivers)
+    assert done.returncode == 0, done.stderr
+
+
+@pytest.mark.parametrize("name", TREE_NAMES)
+@pytest.mark.parametrize("change, message", [
+    (lambda x: x[1:], "only in the kernel folder"), (lambda x: x[:-1], "only in the kernel folder"), (lambda x: [], "only in the kernel folder"),
+    (lambda x: [*x, "zram.ko"], "only in the device tree ['zram.ko']"), (lambda x: [*x, "listed-test.ko"], "only in the device tree ['listed-test.ko']"),
+    (lambda x: x[::-1], "the order or number"), (lambda x: [*x, x[0]], "the order or number")])
+def test_load_lists_that_differ_are_refused(world, test_drivers, tree_lists, name, change, message):
+    path = tree_lists / name
+    path.write_text("\n".join(change(path.read_text().split())) + "\n")
+    refuse(world, f"{name} does not match the kernel's {TREE_NAMES[name]} load list: ", test_drivers)
+    assert message in run(world[1], world[0], test_drivers).stderr
+    assert not (world[0] / a.KERNEL).exists()
+
+
+def test_storage_driver_missing_from_the_startup_list_is_refused(world, test_drivers, tree_lists):
+    path = tree_lists / "modules.load.vendor_boot"
+    path.write_text(path.read_text().replace("ufs.ko\n", ""))
+    refuse(world, "only in the kernel folder ['ufs.ko']", test_drivers)
+
+
+@pytest.mark.parametrize("place", TREE_NAMES.values())
+def test_changed_kernel_list_is_refused(world, test_drivers, tree_lists, place):
+    path = test_drivers / f"modules.load.{place}"
+    path.write_text("\n".join(path.read_text().split()[::-1]) + "\n")
+    refuse(world, "the order or number", test_drivers)
+
+
+@pytest.mark.parametrize("name", TREE_NAMES)
+def test_missing_device_tree_list_is_refused(world, test_drivers, tree_lists, name):
+    (tree_lists / name).unlink()
+    refuse(world, f"{name} is missing", test_drivers)
+
+
+def test_project_always_has_the_device_tree_lists():
+    assert a.COMMON in a.plan(ROOT), "check_tree_lists relies on patch_all needing this repository"
+
+
+@pytest.mark.skipif(not os.environ.get("PORT_TREE"), reason="PORT_TREE must point to a source tree after apply.py")
+def test_real_load_lists():
+    """LineageOS's own lists are what the kernel folder holds. Ours differ only by the excluded driver."""
+    top = Path(os.environ["PORT_TREE"])
+    lists = {place: [x.split("/")[-1] for x in git(top / a.COMMON, "show", f"HEAD:{name}").split()] for name, place in TREE_NAMES.items()}
+    with pytest.raises(a.ApplyError, match=r"only in the kernel folder \['ipclite_test.ko'\]"):
+        a.check_tree_lists(top, lists)
+    a.leave_out({}, {}, lists, a.read_excluded(ROOT / "device/exclude_drivers.txt"))
+    a.check_tree_lists(top, lists)
+    lists["vendor_boot"].remove("ufs-qcom.ko")
+    with pytest.raises(a.ApplyError, match="only in the device tree.*ufs-qcom"):
+        a.check_tree_lists(top, lists)
 
 
 @pytest.mark.parametrize("line", ["fake", "fake.ko", "fake.ko -", "fake.ko nowhere why", "fake.ko system_dlkm why", "fake_test.ko - twice"])

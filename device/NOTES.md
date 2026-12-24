@@ -50,6 +50,8 @@ If a bank app misbehaves, try these in order, one at a time:
 
 `apply.py` also stops if a driver needs one that is not loaded by then, or not in a partition it can load from. With the lists we use, no driver in the full build has that problem.
 
+It checks the kernel folder's load lists, but Android uses the ones in the device tree. So `apply.py` also stops unless both hold the same names in the same order, apart from the drivers we leave out. `system_dlkm` has only one list, copied from the kernel folder.
+
 ### Drivers stock loads and we do not
 
 The build reads LineageOS's load lists in the device tree, not the ones the kernel build makes. A normal start loads 681 different drivers on stock and 563 on ours. 555 are the same, including `msm_video`. **No charging, display, audio, modem or camera driver is missing by name.** This compares names and the hardware listed in stock's device tree. It does not show that our versions work.
