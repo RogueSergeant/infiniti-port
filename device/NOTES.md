@@ -9,6 +9,7 @@
 - Every patch applies exactly, without moved lines. Running `apply.sh` twice gives the same tree.
 - The full SELinux policy compiles with its neverallow rules, for user and userdebug, system and recovery. No domain is permissive (`su` in userdebug aside). It was compiled as one policy with `checkpolicy` from GrapheneOS's own source.
 - Each HAL in the 93 checked manifests is in a framework matrix. The one exception is fastboot, which only recovery uses.
+- Every value in the 23 installed resource overlays exists in GrapheneOS with the same type, may be overlaid from where it is installed, and refers only to things that exist (`device/lint_overlays.py`).
 - The product makefiles parse. Each file they copy from the device, OnePlus and Qualcomm folders exists.
 - The proprietary files suit the EU phone, although LineageOS took them from the Indian release (see below).
 - The update contains 16 partitions, all created by the build. A firmware partition in that list, or leftover firmware files, stops the build.
@@ -18,7 +19,6 @@
 - Whether modules compile and link, and whether the ramdisks and images are right.
 - The kernel folder. `apply.py` describes the layout it needs, and `kernel/build_full.sh` is written to produce it, but no real kernel has gone through it yet.
 - All hardware: calls, Wi-Fi calling, charging, thermal limits, NFC, fingerprint, camera and audio.
-- App overlays for Wi-Fi, NFC, phone, secure element and carrier settings were not checked against GrapheneOS's resources.
 
 ## Kernel folder
 
@@ -55,6 +55,27 @@ Ways to support eSIM, none implemented:
 
 GrapheneOS already handles Google's app: it is off until enabled in Settings, loses two permissions and cannot see Google Play. GrapheneOS says it contacts Google only if the carrier uses a Google service. It is still a closed, privileged app. The switch app is open source, but would be signed as part of the system and can control the modem's SIM slots. GrapheneOS has no equivalent, because Pixels do not share a slot this way.
 
+## Overlays and carrier settings
+
+Android silently ignores an overlay value that does not fit, so `device/lint_overlays.py` applies Android's own rules to every installed overlay. It also checks that each phone service an overlay names is installed. No value failed the resource rules. These carrier and calling values are removed:
+
+| Value | Why |
+|---|---|
+| `config_ims_rcs_package` = `vendor.qti.imsrcs` | This RCS messaging app is not among the files LineageOS lists, so nothing would answer |
+| `gps.nfw_proxy_apps` = `com.example.android.locationattribution` | A sample name. Any app installed under it, with location permission, could switch on location requests made by the network outside Android's control |
+| China Telecom entry chosen by `iccid` | Android's parser does not support that filter and skips the entry, so it never applied |
+
+Three other values are removed:
+
+- `config_enableWifiDisplay` and `config_wifiDisplaySupportsProtectedBuffers`, because the casting files are not installed.
+- `config_multiuserMaximumUsers`, which would cut GrapheneOS's limit of 32 users to 4.
+
+**Kept:** all other carrier values, including 4G calling and Wi-Fi calling for the UK networks LineageOS lists. Calls use `org.codeaurora.ims` and Wi-Fi calling uses `vendor.qti.iwlan`. Both are installed, and their package names were read from the EU firmware.
+
+GrapheneOS's own `CarrierConfig2` is not used. It reads Google's carrier database, which only Pixels ship, and it would replace the app that reads these settings. Do not add it. This build uses Android's `CarrierConfig` and its public list of network access points, so some networks may need settings entered by hand.
+
+The check prints the settings GrapheneOS does not define. Those have no effect on Android itself, but Qualcomm's calling app may read them.
+
 ## Proprietary files compared with the EU firmware
 
 `docs/file-comparison.md` covers all 2,349 files. Of these, 2,305 are identical and 39 differ only by documented fix-ups. The other five are harmless here:
@@ -88,6 +109,7 @@ python3 manifest/verify.py commits
 device/apply.sh SOURCE_TREE KERNEL_DIR
 python3 device/lint_policy.py SOURCE_TREE CHECKPOLICY
 python3 device/lint_vintf.py SOURCE_TREE MANIFEST.xml...
+python3 device/lint_overlays.py SOURCE_TREE
 PORT_NETWORK=1 PORT_TREE=SOURCE_TREE CHECKPOLICY=... pytest tests
 ```
 

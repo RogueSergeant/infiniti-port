@@ -1,5 +1,5 @@
 From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
-Subject: remove Lineage HAL dependencies, Google settings and unused rules
+Subject: remove Lineage HAL dependencies, Google settings, unused rules and overlay values that do not fit
 
 Licence: the same as the files it changes
 ---
@@ -110,11 +110,107 @@ index 019b81c5ff5237a21a7b369ed03d5b48a06145e5..2a41fdd76e12356cd9cef910e3ff67d8
  
      srcs: [
          "src/**/*.aidl",
+diff --git a/overlay/qssi/CarrierConfigResCommon/res/xml/vendor.xml b/overlay/qssi/CarrierConfigResCommon/res/xml/vendor.xml
+index b1fbcacd66588a793e67b27375bce1292d29e29c..bce78d93c6767d456a626ce71c5c9b36d8ae6335 100644
+--- a/overlay/qssi/CarrierConfigResCommon/res/xml/vendor.xml
++++ b/overlay/qssi/CarrierConfigResCommon/res/xml/vendor.xml
+@@ -40,7 +40,6 @@
+         <boolean name="carrier_call_composer_supported_bool" value="false" />
+         <boolean name="carrier_allow_transfer_ims_call_bool" value="true" />
+         <long name="carrier_data_call_apn_retry_after_disconnect_long" value="100" />
+-        <string name="gps.nfw_proxy_apps">com.example.android.locationattribution</string>
+         <boolean name="carrier_cross_sim_ims_available_bool" value="true" />
+         <boolean name="carrier_b2c_enriched_calling_supported_bool" value="false" />
+         <boolean name="carrier_call_progress_notification" value="true" />
+@@ -138,38 +137,6 @@
+         <boolean name="carrier_volte_available_bool" value="true" />
+         <boolean name="carrier_wfc_ims_available_bool" value="true" />
+     </carrier_config>
+-    <carrier_config iccid="898603,898611,8985231,8985302,8985307" mcc="204" mnc="04">
+-        <boolean name="carrier_volte_available_bool" value="true" />
+-        <boolean name="carrier_vt_available_bool" value="true" />
+-        <boolean name="carrier_wfc_ims_available_bool" value="true" />
+-        <boolean name="check_mobile_data_for_cf" value="true" />
+-        <boolean name="ascii_7_bit_support_for_long_message" value="true" />
+-        <boolean name="allow_emergency_numbers_in_call_log_bool" value="true" />
+-        <string-array name="apn_hide_rule_strings_array" num="2">
+-            <item value="type" />
+-            <item value="supl,mms" />
+-        </string-array>
+-        <map name="apn_default_values_strings_array">
+-            <string name="protocol">IPV4V6</string>
+-            <string name="roaming_protocol">IPV4V6</string>
+-        </map>
+-        <boolean name="config_show_orig_dial_string_for_cdma" value="true" />
+-        <boolean name="ignore_data_enabled_changed_for_video_calls" value="true" />
+-        <boolean name="config_hide_vt_callforward_option" value="true" />
+-        <boolean name="vilte_data_is_metered_bool" value="false" />
+-        <boolean name="config_disable_clir_over_ut" value="true" />
+-        <boolean name="supports_video_back_tone_bool" value="true" />
+-        <boolean name="carrier_allow_transfer_ims_call_bool" value="false" />
+-        <boolean name="support_video_conference_call_bool" value="false" />
+-        <string-array name="carrier_metered_apn_types_strings" num="3">
+-            <item value="default" />
+-            <item value="dun" />
+-            <item value="supl" />
+-        </string-array>
+-        <boolean name="allow_ut_when_wifi_on_bool" value="true" />
+-        <boolean name="hide_enhanced_4g_lte_bool" value="true" />
+-        <boolean name="vonr_setting_visibility_bool" value="false" />
+-    </carrier_config>
+     <carrier_config mcc="204" mnc="08">
+         <boolean name="carrier_supports_ss_over_ut_bool" value="true" />
+         <boolean name="carrier_volte_available_bool" value="true" />
 diff --git a/overlay/qssi/FrameworksResCommon/res/values/config.xml b/overlay/qssi/FrameworksResCommon/res/values/config.xml
-index 121ccd0487893d6b026dc0ccd74b2c3daf95a32a..a40f03f8303584ffd3c2c6ad7249002cb1b8bc6f 100644
+index 121ccd0487893d6b026dc0ccd74b2c3daf95a32a..1a21b0a9ebaa8a25221de572c739db11ba39d76f 100644
 --- a/overlay/qssi/FrameworksResCommon/res/values/config.xml
 +++ b/overlay/qssi/FrameworksResCommon/res/values/config.xml
-@@ -229,8 +229,6 @@
+@@ -59,34 +59,6 @@
+     <!-- Whether to select voice/data/sms preference without user confirmation -->
+     <bool name="config_voice_data_sms_auto_fallback">true</bool>
+ 
+-    <!-- Whether WiFi display is supported by this device.
+-         There are many prerequisites for this feature to work correctly.
+-         Here are a few of them:
+-         * The WiFi radio must support WiFi P2P.
+-         * The WiFi radio must support concurrent connections to the WiFi display and
+-           to an access point.
+-         * The Audio Server audio_policy_configuration.xml file must specify a rule for
+-           the "r_submix" remote submix module.  This module is used to record and stream system
+-           audio output to the WiFi display encoder in the media server.
+-         * The remote submix module "audio.r_submix.default" must be installed on the device.
+-         * The device must be provisioned with HDCP keys (for protected content).
+-    -->
+-    <bool name="config_enableWifiDisplay">true</bool>
+-
+-    <!-- Set to true if the wifi display supports compositing content stored
+-         in gralloc protected buffers.  For this to be true, there must exist
+-         a protected hardware path for surface flinger to composite and send
+-         protected buffers to the wifi display video encoder.
+-
+-         If this flag is false, we advise applications not to use protected
+-         buffers (if possible) when presenting content to a wifi display because
+-         the content may be blanked.
+-
+-         This flag controls whether the {@link Display#FLAG_SUPPORTS_PROTECTED_BUFFERS}
+-         flag is set for wifi displays.
+-    -->
+-    <bool name="config_wifiDisplaySupportsProtectedBuffers">true</bool>
+-
+     <!-- Boolean indicating if restoring network selection should be skipped,
+          the restoring is handled by modem if it is true -->
+     <bool name="skip_restoring_network_selection">true</bool>
+@@ -111,9 +83,6 @@
+          config_defaultPeakRefreshRate will act as the default frame rate. -->
+     <integer name="config_defaultRefreshRate">0</integer>
+ 
+-    <!--  Maximum number of supported users -->
+-    <integer name="config_multiuserMaximumUsers">4</integer>
+-
+     <!-- Screen brightness used to dim the screen while dozing in a very low power state.
+          May be less than the minimum allowed brightness setting
+          that can be set by the user. -->
+@@ -229,8 +198,6 @@
           Doze dreams will run whenever the power manager is in a dozing state. -->
      <string name="config_dozeComponent">com.android.systemui/com.android.systemui.doze.DozeService</string>
  
@@ -124,13 +220,16 @@ index 121ccd0487893d6b026dc0ccd74b2c3daf95a32a..a40f03f8303584ffd3c2c6ad7249002c
      <!-- Telephony qualified networks service package name to bind to by default. -->
      <string name="config_qualified_networks_service_package">vendor.qti.iwlan</string>
 diff --git a/overlay/qssi/TelephonyResCommon/res/values/config.xml b/overlay/qssi/TelephonyResCommon/res/values/config.xml
-index ac55761455cd7517b6dab508bda987fbe236bda9..eb4886665f98cac7c081f1c921df6baa067b89d3 100644
+index ac55761455cd7517b6dab508bda987fbe236bda9..993040509c5e4a6e394c46bc48f908699558adb8 100644
 --- a/overlay/qssi/TelephonyResCommon/res/values/config.xml
 +++ b/overlay/qssi/TelephonyResCommon/res/values/config.xml
-@@ -23,7 +23,5 @@
-     <!-- String indicating the package name of the device ImsService implementation for RCS. -->
-     <string name="config_ims_rcs_package">vendor.qti.imsrcs</string>
+@@ -20,10 +20,5 @@
+     <!-- String indicating the package name of the device ImsService implementation for MMTEL. -->
+     <string name="config_ims_mmtel_package">org.codeaurora.ims</string>
  
+-    <!-- String indicating the package name of the device ImsService implementation for RCS. -->
+-    <string name="config_ims_rcs_package">vendor.qti.imsrcs</string>
+-
 -    <!-- The package name for the platform number verification supplier app. -->
 -    <string name="platform_number_verification_package">com.google.android.gms</string>
  
