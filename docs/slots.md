@@ -8,7 +8,7 @@
 
 1. Run the [one-time phone check](phone-check.md). If B already matches 17.0.2.301, skip to step 4.
 2. 📱 Reinstall 17.0.2.301 with OxygenOS's **Local install**. Let it finish and restart from the phone's own button. This normally keeps your data, but take the full backup first. It also removes root.
-3. 📱 Run the phone check again. All 41 firmware partitions must match in **both** slots.
+3. 📱 Run the phone check again. It must say `Slot check passed`: all 41 firmware partitions match in **both** slots, and the target slot is not older.
 4. Install our build as an update package, as [install-day.md](install-day.md) describes.
 
 **This needs your approval,** because OnePlus's updater writes `abl` and `xbl` to slot B, as every OxygenOS update does. We still never write them ourselves.

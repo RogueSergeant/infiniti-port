@@ -331,6 +331,24 @@ def check_ota_certs(top, keys):
     return problems
 
 
+def check_rollback_step(top):
+    """During an update, a program in odm compares the firmware in both slots. It must exist, be required, and be allowed to read them.
+    check_ota.py checks that the finished update asks for it too."""
+    problems = []
+    if not (top / "ODM/bin/xbl_config_arb_check").is_file():
+        problems.append("ODM/bin/xbl_config_arb_check is missing")
+    config = top / "META/postinstall_config.txt"
+    wanted = {"RUN_POSTINSTALL_odm=true", "POSTINSTALL_PATH_odm=bin/xbl_config_arb_check", "FILESYSTEM_TYPE_odm=erofs", "POSTINSTALL_OPTIONAL_odm=false"}
+    if not config.is_file() or not wanted <= set(config.read_text().split()):
+        problems.append("META/postinstall_config.txt: does not require the anti-rollback check")
+    policy = "\n".join(p.read_text() for p in sorted(top.glob("*/etc/selinux/*.cil")))
+    for target, kind, needs in (("block_device", "dir", {"search"}), ("vendor_custom_ab_block_device", "blk_file", {"open", "read"})):
+        rules = re.findall(rf"^\s*\(allow postinstall(?:_\d+)? {target}(?:_\d+)? \({kind} \(([^)]*)\)\)\)", policy, re.M)
+        if not needs <= set(" ".join(rules).split()):
+            problems.append(f"SELinux stops the anti-rollback check from reading the firmware ({target})")
+    return problems
+
+
 def check(top, keys, avbtool, va_bits=48, kind="user"):
     """kind is "userdebug" only for the LineageOS hardware test. Our own build is always "user"."""
     top, keys = pathlib.Path(top), pathlib.Path(keys)
@@ -339,9 +357,7 @@ def check(top, keys, avbtool, va_bits=48, kind="user"):
         problems += check_kernel(check_boot.read_kernel(top / "IMAGES/boot.img"), va_bits)
     except (OSError, ValueError, struct.error) as error:
         problems.append(f"cannot read the kernel: {error}")
-    # The update runs this program from odm before it switches slot. check_ota.py checks that the step is required.
-    if not (top / "ODM/bin/xbl_config_arb_check").is_file():
-        problems.append("ODM/bin/xbl_config_arb_check is missing")
+    problems += check_rollback_step(top)
     signature_problems, others = check_signatures(top, keys, avbtool)
     return problems + signature_problems, others
 

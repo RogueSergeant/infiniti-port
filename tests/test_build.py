@@ -53,6 +53,8 @@ mkdir -p "$1/build"
 ''')
     script("device/lint_overlays.py", f"import os, sys\nopen({str(log)!r}, 'a').write('overlays ' + os.path.basename(sys.argv[1]) + '\\n')\n"
            f"sys.exit(os.path.exists({str(tmp_path / 'bad-overlay')!r}))\n")
+    script("device/lint_modules.py", f"import os, sys\nopen({str(log)!r}, 'a').write('module names ' + os.path.basename(sys.argv[1]) + '\\n')\n"
+           f"sys.exit(os.path.exists({str(tmp_path / 'bad-modules')!r}))\n")
     script("scripts/check_modules.py", f"open({str(log)!r}, 'a').write('modules\\n')\n")
     script("scripts/emulator_test.sh", f"echo emulator >> {log}\n")
     script("scripts/check_keys.sh", f"echo keys >> {log}\n")
@@ -133,6 +135,7 @@ def test_dry_run_lists_every_stage_and_changes_nothing(build):
     ("manifest/verify.py", "def", "manifest/verify.py is broken"),
     ("device/apply.sh", None, "device/apply.sh is missing"),
     ("device/lint_overlays.py", None, "device/lint_overlays.py is missing"),
+    ("device/lint_modules.py", None, "device/lint_modules.py is missing"),
     ("patches/a.patch", None, "patches is missing"),
 ])
 def test_dry_run_finds_bad_inputs(build, project, name, text, message):
@@ -166,16 +169,17 @@ def test_stops_at_a_failure_and_resumes_there(build, tmp_path):
     assert result.returncode == 0 and finished(result) == STAGES[4:]
 
 
-def test_overlays_are_checked_before_the_long_build(build, tmp_path):
-    (tmp_path / "bad-overlay").touch()
+@pytest.mark.parametrize("broken,steps", [("bad-overlay", ["overlays grapheneos"]), ("bad-modules", ["overlays grapheneos", "module names grapheneos"])])
+def test_sources_are_checked_before_the_long_build(build, tmp_path, broken, steps):
+    (tmp_path / broken).touch()
     result = build()
     assert result.returncode != 0 and finished(result) == STAGES[:6]
-    assert result.log[-2].startswith("apply ") and result.log[-1] == "overlays grapheneos"
+    assert result.log[-len(steps) - 1].startswith("apply ") and result.log[-len(steps):] == steps
     assert "lunch infiniti-cur-user" not in result.log
-    (tmp_path / "bad-overlay").unlink()
+    (tmp_path / broken).unlink()
     result = build()
     assert finished(result) == STAGES[6:]
-    assert result.log.index("overlays grapheneos") < result.log.index("lunch infiniti-cur-user")
+    assert result.log.index("module names grapheneos") < result.log.index("lunch infiniti-cur-user")
 
 
 def test_failed_android_build_stops(build, tmp_path):

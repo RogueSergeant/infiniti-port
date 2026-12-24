@@ -1,6 +1,6 @@
 # One-time phone check
 
-One script reads everything we still need from the phone, so you should only be asked once. 📱 **It touches the phone but only reads.** It has been tested against a stand-in phone, and **has not been run on the real one**. Ask before running it.
+One script reads everything we still need from the phone, so you should only be asked once, or twice if slot B needs fixing. 📱 **It touches the phone but only reads.** It has been tested against a stand-in phone, and **has not been run on the real one**. Ask before running it.
 
 ## What it answers
 
@@ -24,5 +24,7 @@ One script reads everything we still need from the phone, so you should only be 
 
    `STOCK_IMAGES_DIR` is the folder of saved 17.0.2.301 images. Save the output in the private folder, not in this project.
 3. Turn USB debugging off again.
+
+The last line must say `Slot check passed`. That needs every partition read, 17.0.2.301 firmware in both slots, and a downgrade number in the target slot that is not lower than the one in use. If it says `Do not start the first install`, see [slots.md](slots.md).
 
 It should take a few minutes at most. `boot` in slot A is expected to differ while the phone is rooted. Any difference in slot A's **firmware** is unexpected: stop and look into it.

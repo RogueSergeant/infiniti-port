@@ -37,16 +37,19 @@ Without this trial, the first real test of our kernel is starting recovery in st
 1. 📱 **Bank test.** Put the stock kernel back, confirm root is gone, and use Starling and Virgin Money Credit Card, ideally for two weeks. If either fails, stop. This should not wipe anything.
 2. 📱 **Full backup**, with a test restore. Check Ente, WhatsApp, Signal and Proton Authenticator from another device.
 3. 📱 Save `persist`, `modemst1`, `modemst2`, `fsg` and `fsc`, encrypted. They are unique to this phone. This only reads them.
-4. Have a spare phone for calls and login codes, and ask your network how to move the eSIM.
-5. 📱 Remove your Google account, so the phone does not ask for it after the wipe.
-6. Copy `payload.bin`, the stock images and our signed files to Bazzite. Then check the way back is complete:
+4. 📱 **Required: the slot check.** Run the [phone check](phone-check.md) while OxygenOS still works. It must say `Slot check passed`. **If it fails, or cannot read either slot, do not start.**
+
+   Why: our package checks for older firmware in the other slot while it installs, and stops if it finds any. On the first install, that stop comes after OxygenOS's starting partitions have been replaced, so OxygenOS probably won't start.
+5. Have a spare phone for calls and login codes, and ask your network how to move the eSIM.
+6. 📱 Remove your Google account, so the phone does not ask for it after the wipe.
+7. Copy `payload.bin`, the stock images and our signed files to Bazzite. Then check the way back is complete:
 
    ```
    python3 scripts/check_ota.py --stock payload.bin images
    ```
 
    It must say that all images match. On the Mac's copy it does.
-7. Use Bazzite and a cable for everything below. Large transfers from the Mac failed in July.
+8. Use Bazzite and a cable for everything below. Large transfers from the Mac failed in July.
 
 ## Install
 
@@ -75,7 +78,23 @@ It must say `Every check passed` and `Build: ours`. For the LineageOS test, use 
 5. 📱 Choose recovery with the volume keys. **If it does not start, stop and use "The way back".**
 6. 📱🧨 In recovery choose **Factory reset**, then **Format data**. **This deletes everything on the phone.**
 7. 📱 Choose **Apply update**, then **Apply from ADB**, and run `adb sideload ota.zip`. Recovery must accept it without a signature warning.
+
+   **If the install stops with an error, do not restart into it.** Choose **View recovery logs** and compare them with the table below. The phone has not switched slot and recovery should still work, but OxygenOS will probably not start. Use "The way back".
 8. 📱 Restart. The first start can take several minutes. An orange warning about the unlocked bootloader is normal. If nothing changes after 15 minutes, or the phone gets hot, turn it off and use "The way back".
+
+### What the anti-rollback check says
+
+In recovery, use **View recovery logs**. For later updates, use `logcat -s update_engine`. The lines follow `Subprocess output:`.
+
+| Line | Meaning |
+|---|---|
+| `arb_current: X, arb_target: Y, target_slot: Z`, then `anti-rollback check passed` | It worked. Slot 0 is A, 1 is B |
+| `update stopped: the firmware in the target slot is older than the current one` | **Do not force it.** That slot needs matching firmware first |
+| `update stopped: cannot open or read` ... `Permission denied` | Our SELinux rule is not working |
+| Any other `update stopped:` | That slot's `xbl_config` could not be read or understood |
+| None of these | The check did not run. **Do not restart into the update** |
+
+A stopped update shows as error 5 (`kPostinstallRunnerError`). This comes from the source code and has not been seen on a phone.
 
 ## Test, in this order
 

@@ -110,6 +110,13 @@ def test_container_starts_from_one_exact_image():
     assert re.search(r"^FROM docker.io/library/ubuntu@sha256:[0-9a-f]{64}$", text, re.M) and text.count("FROM ") == 1
 
 
+def test_container_packages_come_from_one_fixed_day():
+    text = (rf.ROOT / "scripts/Containerfile").read_text()
+    assert re.search(r"URIs: https://snapshot.ubuntu.com/ubuntu/20\d{6}T\d{6}Z\|", text)
+    # Signatures on the packages must always be checked.
+    assert not re.search(r"allow-unauthenticated|allow-insecure|trusted=yes|AllowUnauthenticated", text, re.I)
+
+
 def test_guides_never_put_the_keys_in_the_container_home():
     for path in (rf.ROOT / "docs").glob("*.md"):
         assert not re.search(r"~/\S*keys", path.read_text()), path

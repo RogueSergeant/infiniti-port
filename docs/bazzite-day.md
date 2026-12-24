@@ -56,7 +56,7 @@ bash scripts/check_host.sh WORK_DIR
 
 This makes an Ubuntu 24.04 container for the build. It installs nothing on Bazzite itself. To remove it later, run `bash scripts/setup_container.sh --remove`.
 
-It always starts from the same Ubuntu image. The extra packages come from Ubuntu's servers and can be newer, so their versions are saved in `WORK_DIR/container-packages.txt`.
+It always starts from the same Ubuntu image, with every package as it was on 24 December 2026, from Ubuntu's snapshot service. So a later rebuild gets the same tools, but no security fixes. The versions are saved in `WORK_DIR/container-packages.txt`.
 
 Run everything below **inside the container**.
 
@@ -87,7 +87,7 @@ bash scripts/build.sh WORK_DIR KEYS_DIR
 | `kernel-A` | LineageOS's kernel and drivers, unchanged | **The biggest unknown.** We may not be able to rebuild every driver |
 | `kernel-B` | A plus GrapheneOS's app protections | Our changes need work |
 | `kernel-C` | B plus the larger memory layout | Our changes, or a driver that cannot cope |
-| `system` | Checks that the phone's settings fit GrapheneOS, then builds the full system | Expect several rounds of fixes here |
+| `system` | Checks that the phone's settings and module names fit GrapheneOS, then builds the full system | Expect several rounds of fixes here |
 | `sign` | Asks for your passphrase and signs without a network | Usually the passphrase |
 | `check` | Every offline check on the signed files | **Do not install** |
 

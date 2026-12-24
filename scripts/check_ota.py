@@ -176,7 +176,8 @@ def image_problems(part, images):
 
 def runs_rollback_check(part):
     """The update must stop if this program, run from the new odm, finds older firmware in the other slot."""
-    return part.get(2, [0])[-1] == 1 and part.get(3, [b""])[-1] == b"bin/xbl_config_arb_check" and part.get(9, [0])[-1] == 0
+    return (part.get(2, [0])[-1] == 1 and part.get(3, [b""])[-1] == b"bin/xbl_config_arb_check" and part.get(4, [b""])[-1] == b"erofs"
+            and part.get(9, [0])[-1] == 0)
 
 
 def check_partitions(manifest, images):

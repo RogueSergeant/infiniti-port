@@ -42,7 +42,7 @@ inputs() {
     verify) echo manifest/graphene.env manifest/infiniti.xml manifest/verify.py ;;
     emulator) echo manifest/graphene.env scripts/emulator_test.sh ;;
     kernel-*) echo kernel/build_full.sh kernel/sources.json kernel scripts/check_modules.py scripts/elf64.py ;;
-    system) echo device/apply.sh device/lint_overlays.py device patches hosts ;;
+    system) echo device/apply.sh device/lint_overlays.py device/lint_modules.py device patches hosts ;;
     lineage-sources) echo scripts/lineage_sources.xml scripts/lineage_vendor.xml ;;
     lineage-system) echo device/apply.sh device patches manifest/infiniti.xml ;;
     sign | lineage-sign) echo scripts/sign.sh scripts/sign_inside.sh scripts/sign_args.py scripts/check_keys.sh scripts/check_swap.sh \
@@ -188,6 +188,7 @@ run_kernel() {
 run_system() {
   bash "$repo/device/apply.sh" "$src" "$work/kernel-C"
   python3 "$repo/device/lint_overlays.py" "$src"
+  python3 "$repo/device/lint_modules.py" "$src"
   package infiniti infiniti-cur-user "$work/unsigned"
 }
 

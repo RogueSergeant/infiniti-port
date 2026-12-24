@@ -81,6 +81,10 @@ def test_rollback_check_is_required(make, problems, steps):
     assert "odm: does not run the anti-rollback check" in problems(make(postinstall=steps))
 
 
+def test_rollback_check_names_the_right_filesystem(make, problems):
+    assert "odm: does not run the anti-rollback check" in problems(make(filesystem=b"ext4"))
+
+
 def test_userdebug_only_when_asked(make, good, keys):
     package, cert = make(metadata={"post-build": "a/b/c:17/X/1:userdebug/release-keys"}), keys / "releasekey.x509.pem"
     assert "not a user/release-keys" in "\n".join(check_ota.check(package, good / "images", cert))

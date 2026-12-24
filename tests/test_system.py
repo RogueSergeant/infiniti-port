@@ -235,6 +235,28 @@ def test_userdebug_is_only_for_lineageos(release, keys, avbtool):
     assert "untrusted_app is permissive" in "\n".join(cs.check(release / "target", keys, avbtool, None, "userdebug")[0])
 
 
+@pytest.mark.parametrize("old,new", [
+    ("(allow postinstall_202604 block_device_202604 (dir (search)))", ""), (" lock open)", " lock)"), ("vendor_custom_ab_block_device", "vendor_other_device"),
+    ("(allow postinstall_202604 vendor", ";(allow postinstall_202604 vendor"), ("(allow postinstall_202604 block", "(allow update_engine_202604 block"),
+])
+def test_rollback_check_must_be_able_to_read_the_firmware(release, keys, avbtool, old, new):
+    change_text(release / "target/VENDOR/etc/selinux/vendor_sepolicy.cil", old, new)
+    assert "SELinux stops the anti-rollback check from reading" in problems(release, keys, avbtool)
+
+
+@pytest.mark.parametrize("old,new", [("OPTIONAL_odm=false", "OPTIONAL_odm=true"), ("POSTINSTALL_OPTIONAL_odm=false\n", ""), ("RUN_POSTINSTALL_odm=true", "RUN_POSTINSTALL_odm=false"),
+                                     ("bin/xbl_config_arb_check", "bin/other"), ("TYPE_odm=erofs", "TYPE_odm=ext4")])
+def test_rollback_step_in_the_build_settings(release, keys, avbtool, old, new):
+    change_text(release / "target/META/postinstall_config.txt", old, new)
+    assert "META/postinstall_config.txt: does not require the anti-rollback check" in problems(release, keys, avbtool)
+
+
+def change_text(path, old, new):
+    text = path.read_text()
+    assert old in text
+    path.write_text(text.replace(old, new))
+
+
 def options(release, keys, avbtool, *build):
     return [str(x) for x in (release / "target", release / "signed", "--keys", keys, "--avbtool", avbtool, *build,
                              "--module-lists", release / "lists", "--report", release / "report.json")]

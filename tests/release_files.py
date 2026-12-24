@@ -208,7 +208,7 @@ def signature_message(digest, key):
 
 
 def make_ota(path, images, keys, skip=(), extra_images=(), metadata=None, incremental=(), payload_key=None, zip_keys=None,
-             cert="releasekey", damage=None, postinstall=(("odm", "bin/xbl_config_arb_check", 0),)):
+             cert="releasekey", damage=None, postinstall=(("odm", "bin/xbl_config_arb_check", 0),), filesystem=b"erofs"):
     key = keys / "avb.pem"
     payload_key = payload_key or key
     parts = b""
@@ -217,7 +217,7 @@ def make_ota(path, images, keys, skip=(), extra_images=(), metadata=None, increm
         data = (images / f"{name}.img").read_bytes() if name in names else b"firmware"
         part = field(1, name.encode()) + field(7, field(1, len(data)) + field(2, hashlib.sha256(data).digest()))
         for _, program, optional in [p for p in postinstall if p[0] == name]:
-            part += field(2, 1) + field(3, program.encode()) + field(4, b"erofs") + field(9, optional)
+            part += field(2, 1) + field(3, program.encode()) + field(4, filesystem) + field(9, optional)
         parts += field(13, part + (field(6, field(1, 1)) if name in incremental else b""))
     body = b"compressed system data" * 100
     signature_size = len(signature_message(bytes(32), payload_key))
@@ -301,6 +301,10 @@ def make_policy(names=(), permissive=()):
     return head + bitmap([1]) + bitmap(permissive) + b"".join(struct.pack("<I", len(n)) + n.encode() for n in names)
 
 
+ROLLBACK_RULES = ("(allow postinstall_202604 block_device_202604 (dir (search)))\n"
+                  "(allow postinstall_202604 vendor_custom_ab_block_device (blk_file (ioctl read getattr lock open)))\n")
+
+
 def make_target_files(top, keys, images, kernel, avbtool):
     def write(name, text):
         (top / name).parent.mkdir(parents=True, exist_ok=True)
@@ -313,7 +317,9 @@ def make_target_files(top, keys, images, kernel, avbtool):
     write("VENDOR/build.prop", "ro.vendor.build.type=user\nro.vendor.build.tags=release-keys\n")
     write("RECOVERY/RAMDISK/prop.default", (top / "SYSTEM/build.prop").read_text())
     write("SYSTEM/etc/selinux/plat_sepolicy.cil", "(type init)\n(typeattribute domain)\n")
-    write("VENDOR/etc/selinux/vendor_sepolicy.cil", "(type vendor_modem)\n")
+    write("VENDOR/etc/selinux/vendor_sepolicy.cil", "(type vendor_modem)\n" + ROLLBACK_RULES)
+    write("META/postinstall_config.txt", "RUN_POSTINSTALL_odm=true\nPOSTINSTALL_PATH_odm=bin/xbl_config_arb_check\nFILESYSTEM_TYPE_odm=erofs\n"
+          "POSTINSTALL_OPTIONAL_odm=false\nRUN_POSTINSTALL_vendor=true\nPOSTINSTALL_PATH_vendor=bin/checkpoint_gc\nPOSTINSTALL_OPTIONAL_vendor=true\n")
     write("SYSTEM/etc/selinux/plat_sepolicy_and_mapping.sha256", "ab" * 32 + "\n")
     write("ODM/etc/selinux/precompiled_sepolicy.plat_sepolicy_and_mapping.sha256", "ab" * 32 + "\n")
     (top / "ODM/etc/selinux/precompiled_sepolicy").write_bytes(make_policy(["init", "vendor_modem"]))
