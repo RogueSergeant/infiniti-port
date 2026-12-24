@@ -1,15 +1,26 @@
 import os
+import re
 import shutil
 import signal
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
 
 import pytest
 
 import release_files as rf
 
 STAGES = ["sources", "verify", "emulator", "kernel-A", "kernel-B", "kernel-C", "system", "sign", "check"]
+
+
+LINEAGE_STAGES = ["lineage-sources", "lineage-system", "lineage-sign", "lineage-check"]
+VENDOR, COMMON = "vendor/oneplus/infiniti", "device/oneplus/sm8850-common"
+LINEAGE = {
+    VENDOR: {"BoardConfigVendor.mk": "AB_OTA_PARTITIONS += \\\n    abl \\\n    xbl\n",
+             "Android.mk": "LOCAL_PATH := x\n$(call add-radio-file-sha1-checked,radio/abl.img,00)\nendif\n"},
+    COMMON: {"BoardConfigCommon.mk": "BOARD_AVB_ENABLE := true\nBOARD_AVB_MAKE_VBMETA_IMAGE_ARGS += --flags 3\n"},
+}
 
 
 @pytest.fixture
@@ -29,7 +40,10 @@ def project(tmp_path):
     script("manifest/verify.py", f"import sys\nopen({str(log)!r}, 'a').write('verify ' + sys.argv[1] + '\\n')\n")
     script("kernel/sources.json", "{}")
     script("kernel/patches/a.patch", "x")
-    script("kernel/build_full.sh", f'echo kernel "$1" >> {log}\n[ ! -e {tmp_path}/fail-$1 ] || exit 1\nmkdir -p "$3"\n')
+    script("kernel/build_full.sh", f'echo kernel "$1" >> {log}\n[ ! -e {tmp_path}/fail-$1 ] || exit 1\nmkdir -p "$3"/{{dtb,include,modules}}\n'
+           'for f in Image dtbo.img kernel.release Module.symvers system_dlkm.modules.blocklist '
+           'modules.load.system_dlkm modules.load.vendor_dlkm modules.load.vendor_boot modules.load.recovery; do echo x > "$3/$f"; done\n'
+           f'[ ! -e {tmp_path}/no-dtbo ] || rm "$3/dtbo.img"\n')
     script("patches/a.patch", "x")
     script("hosts/hosts", "x")
     script("device/apply.sh", f'echo apply >> {log}\nmkdir -p "$1/build"\n')
@@ -51,12 +65,13 @@ def build(project, tmp_path):
 echo repo $1 >> {log}
 mkdir -p build .repo/manifests
 [ -d .repo/manifests/.git ] || git init -q .repo/manifests
+case $PWD in */lineage) [ -d vendor ] || cp -R {tmp_path}/lineage-tree/. .;; esac
 cat > build/envsetup.sh <<'X'
 false
-lunch() {{ [ "$1" != broken ] && echo lunch $1 >> {log}; }}
+lunch() {{ product=${{1%%-*}}; [ "$1" != broken ] && echo lunch $1 >> {log}; }}
 m() {{ echo m "$@" >> {log}; [ ! -e {tmp_path}/fail-m ] || return 1
   a=out/target/product/infiniti/obj/PACKAGING/target_files_intermediates; b=out/host/linux-x86/obj/ETC/otatools-package_x
-  mkdir -p $a $b; cp {tmp_path}/small.zip $a/infiniti-target_files.zip; cp {tmp_path}/small.zip $b/otatools-package_x; }}
+  mkdir -p $a $b; cp {tmp_path}/small.zip $a/$product-target_files.zip; cp {tmp_path}/small.zip $b/otatools-package_x; }}
 X
 ''')
     (tools / "git").write_text(f'#!/bin/sh\ncase "$*" in *rev-parse*) echo {"a" * 40};; *"fetch -q"*|lfs*) ;; *) exec /usr/bin/git "$@";; esac\n')
@@ -64,6 +79,13 @@ X
         path.chmod(0o755)
     with rf.zipfile.ZipFile(tmp_path / "small.zip", "w") as z:
         z.writestr("a", "b")
+    tree = tmp_path / "lineage-tree"
+    for folder, files in LINEAGE.items():
+        (tree / folder).mkdir(parents=True)
+        for name, text in files.items():
+            (tree / folder / name).write_text(text)
+        for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "t"]):
+            rf.run("/usr/bin/git", "-C", tree / folder, *args)
     env = {**os.environ, "PATH": f"{tools}:{os.environ['PATH']}", "BUILD_TEST": "1", "BUILD_LOCK": str(tmp_path / "lock"),
            "KEY_PASSPHRASE": "x"}
 
@@ -139,6 +161,8 @@ def test_only_affected_stages_run_again(build, project):
     assert (build.work / "signed.old").exists()
     (project / "kernel/patches/a.patch").write_text("changed")
     assert finished(build()) == STAGES[3:]
+    (project / "kernel/helper.py").write_text("new")
+    assert finished(build()) == STAGES[3:]
 
 
 def test_until(build):
@@ -151,6 +175,73 @@ def test_wrong_source_version_stops(build, project):
     env.write_text(env.read_text().replace("a" * 40, "b" * 40))
     result = build()
     assert result.returncode != 0 and finished(result) == []
+
+
+@pytest.mark.parametrize("name", ["manifest/graphene.env", "device/apply.sh", "kernel/build_full.sh"])
+def test_missing_teammate_file_is_named(build, project, name):
+    (project / name).unlink()
+    result = build()
+    assert result.returncode != 0 and f"{name} is missing" in result.stdout and result.log == []
+
+
+def test_incomplete_kernel_output_stops(build, tmp_path):
+    (tmp_path / "no-dtbo").touch()
+    result = build()
+    assert result.returncode != 0 and finished(result) == STAGES[:3]
+    assert "did not produce dtbo.img" in logs(build)["kernel-A.log"]
+
+
+@pytest.fixture
+def lineage(build, project):
+    for name in ("check_ota.py", "check_avb.py"):
+        (project / "scripts" / name).write_text(f"import sys\nopen({str(build.work.parent / 'log')!r}, 'a').write('{name}\\n')\n"
+                                                f"sys.exit(__import__('os').path.exists({str(build.work.parent / 'bad-ota')!r}))\n")
+    return lambda *args: build("--lineage", *args)
+
+
+def test_lineage_does_not_need_the_other_teams_files(lineage, project):
+    (project / "kernel/build_full.sh").unlink()
+    (project / "device/apply.sh").unlink()
+    result = lineage("--dry-run")
+    assert result.returncode == 0 and [x.split(":")[0] for x in result.stdout.splitlines()] == LINEAGE_STAGES
+
+
+def test_lineage_is_built_without_firmware_and_checked(lineage, build):
+    result = lineage()
+    assert result.returncode == 0, result.stdout + result.stderr + str(logs(build))
+    assert finished(result) == LINEAGE_STAGES
+    assert result.log[-4:] == ["keys", "sign", "check_ota.py", "check_avb.py"]
+    assert "lunch lineage_infiniti-cp2a-userdebug" in result.log
+    tree = build.work / "lineage"
+    assert "abl" not in (tree / VENDOR / "BoardConfigVendor.mk").read_text()
+    assert (tree / VENDOR / "Android.mk").read_text() == "LOCAL_PATH := x\nendif\n"
+    assert (tree / COMMON / "BoardConfigCommon.mk").read_text() == "BOARD_AVB_ENABLE := true\n"
+    assert (build.work / "lineage-signed").exists() and not (build.work / "signed").exists()
+    assert lineage().log == []
+
+
+def test_lineage_with_firmware_fails_its_check(lineage, tmp_path):
+    (tmp_path / "bad-ota").touch()
+    result = lineage()
+    assert result.returncode != 0 and finished(result) == LINEAGE_STAGES[:3]
+
+
+def test_lineage_stops_if_its_files_changed_shape(lineage, build):
+    lineage("--until", "lineage-sources")
+    tree = build.work / "lineage" / VENDOR
+    (tree / "Android.mk").write_text("nothing here\n")
+    rf.run("/usr/bin/git", "-C", tree, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qam", "t")
+    result = lineage()
+    assert result.returncode != 0 and "m target-files-package otatools-package" not in result.log
+
+
+def test_lineage_versions_are_all_exact():
+    manifest = ET.parse(rf.ROOT / "scripts/lineage_sources.xml").getroot()
+    vendor = ET.parse(rf.ROOT / "scripts/lineage_vendor.xml").getroot()
+    projects = manifest.findall("project") + vendor.findall("project")
+    assert len(projects) > 1000
+    assert [p.get("path") for p in projects if not re.fullmatch("[0-9a-f]{40}", p.get("revision", ""))] == []
+    assert not {p.get("path") for p in vendor.findall("project")} & {p.get("path") for p in manifest.findall("project")}
 
 
 def test_only_one_heavy_build(build, tmp_path):

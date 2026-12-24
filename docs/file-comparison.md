@@ -21,7 +21,7 @@ Yes. LineageOS lists 2,349 OnePlus and Qualcomm files for this phone, taken from
 
 TheMuppets also publish 41 firmware images. 40 are identical to ours, and `engineering_cdt.img` differs. **Our build includes none of them.**
 
-LineageOS's own installer does write all 41, including the bootloader (`abl`, `xbl`). See [install-day.md](install-day.md).
+LineageOS's official installer does write all 41, including the bootloader (`abl`, `xbl`), so it must not be used on this phone. See [lineageos.md](lineageos.md).
 
 ## How it was checked
 

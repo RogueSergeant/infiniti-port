@@ -18,7 +18,7 @@ def host(tmp_path):
     (tmp_path / "kvm").touch()
     (tmp_path / "in_container").touch()
 
-    def check(memory=32500000, container=True, work="work", kvm="kvm", **changes):
+    def check(memory=32500000, container=True, work="work", kvm="kvm", args=(), **changes):
         tools = tmp_path / "bin"
         tools.mkdir(exist_ok=True)
         for name, body in {**GOOD, **changes}.items():
@@ -27,7 +27,7 @@ def host(tmp_path):
         (tmp_path / "meminfo").write_text(f"MemTotal:       {memory} kB\nMemFree: 1 kB\n")
         env = {"PATH": f"{tools}:/usr/bin:/bin", "MEMINFO": str(tmp_path / "meminfo"), "KVM_DEVICE": str(tmp_path / kvm),
                "CONTAINER_MARK": str(tmp_path / ("in_container" if container else "none"))}
-        return subprocess.run(["bash", rf.ROOT / "scripts/check_host.sh", tmp_path / work], env=env, capture_output=True, text=True)
+        return subprocess.run(["bash", rf.ROOT / "scripts/check_host.sh", tmp_path / work, *args], env=env, capture_output=True, text=True)
     return check
 
 
@@ -48,6 +48,13 @@ def test_unsuitable_pc(host, change, text):
     result = host(**change)
     assert result.returncode == 1
     assert any(line.startswith("FAIL") and text in line for line in result.stdout.splitlines()), result.stdout
+
+
+def test_more_space_can_be_asked_for(host):
+    big = 'echo h; echo "/dev/x 1 1 800000000 1% /"'
+    assert host(df=big, args=["800"]).returncode == 0
+    result = host(args=["800"])
+    assert result.returncode == 1 and "needs 800 GB" in result.stdout
 
 
 def test_unknown_drive_only_warns(host):

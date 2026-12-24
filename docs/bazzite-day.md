@@ -6,7 +6,15 @@ None of this has run on the real PC yet. The scripts have been tested with stand
 
 ## 1. Check the PC (about 5 minutes)
 
-Pick a folder on an SSD with at least 400 GB free, with no spaces in its path. It is called `WORK_DIR` below. In a Bazzite terminal:
+Pick a folder on an SSD, with no spaces in its path. It is called `WORK_DIR` below. Free space needed:
+
+| Plan | Free space |
+|---|---|
+| Our build only | 400 GB |
+| Ours and LineageOS, one after the other, deleting the first one's source code in between | 400 GB, plus about 20 GB for the results you keep |
+| Both kept at the same time | 800 GB |
+
+LineageOS asks for 400 GB for its own build. The figure for ours is the same allowance, not a measurement. In a Bazzite terminal:
 
 ```
 git clone https://github.com/RogueSergeant/infiniti-port
@@ -14,7 +22,9 @@ cd infiniti-port
 bash scripts/check_host.sh WORK_DIR
 ```
 
-It briefly creates one temporary folder in `WORK_DIR` and changes nothing else. **Any `FAIL` means stop.** `WARN` is fine for now.
+If you will keep both builds, add the larger size: `bash scripts/check_host.sh WORK_DIR 800`.
+
+It briefly creates one temporary folder in `WORK_DIR` and changes nothing else. **Any `FAIL` means stop.** `WARN` is fine for now. The check accepts 32 GB of memory, but LineageOS recommends 64 GB for this version. With 32 GB, builds may be slow or run out of memory.
 
 ## 2. Create the container
 
@@ -63,10 +73,31 @@ bash scripts/build.sh WORK_DIR ~/infiniti-keys
 - It pauses at `sign` for the passphrase, so the full run is not completely unattended. Setting `KEY_PASSPHRASE` avoids that but is less safe.
 - For a later update, delete `WORK_DIR/build_number` first, so the phone sees the new build as newer.
 
-## 5. What you should have
+## 5. Build LineageOS without its firmware
+
+This separate build is for the hardware test on install day. Do not download LineageOS's official installer instead: [it writes the bootloader](lineageos.md).
+
+```
+bash scripts/build.sh --lineage --dry-run WORK_DIR ~/infiniti-keys
+bash scripts/build.sh --lineage WORK_DIR ~/infiniti-keys
+```
+
+| Stage | What it does |
+|---|---|
+| `lineage-sources` | Downloads the exact versions used in LineageOS's 23 December 2026 build |
+| `lineage-system` | Removes the firmware list, keeps verification on, and builds |
+| `lineage-sign` | Signs with our keys, without a network |
+| `lineage-check` | Runs the same no-firmware, signature and startup-image checks as our own build |
+
+It can run before or after our build, but not at the same time. The results are in `WORK_DIR/lineage-signed`. To free space afterwards, you can delete `WORK_DIR/lineage`, which holds only source code and build files.
+
+If this build proves impractical, skip LineageOS. See the fallback in [lineageos.md](lineageos.md).
+
+## 6. What you should have
 
 - `WORK_DIR/signed/ota.zip` (the installer), `images.zip` and `target_files.zip`
 - `WORK_DIR/report.json` with `"passed": true`
+- `WORK_DIR/lineage-signed/` with the same three files, if you built LineageOS
 
 Read `signed_by_their_own_maker` in the report. It should list only apps you recognise, such as GrapheneOS's own apps and Google's eSIM app.
 

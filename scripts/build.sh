@@ -1,28 +1,35 @@
 #!/usr/bin/env bash
 # Build everything in order, inside the container. Stops at the first failure. Run it again to continue.
-# Usage: build.sh [--dry-run] [--until STAGE] WORK_DIR KEYS_DIR
+# Usage: build.sh [--lineage] [--dry-run] [--until STAGE] WORK_DIR KEYS_DIR
 # Stages: sources verify emulator kernel-A kernel-B kernel-C system sign check
+# --lineage builds LineageOS without its firmware instead. Stages: lineage-sources lineage-system lineage-sign lineage-check
 # A finished stage is skipped, unless its inputs or an earlier stage it uses have changed.
 set -euo pipefail
 
 stages=(sources verify emulator kernel-A kernel-B kernel-C system sign check)
-usage="Usage: build.sh [--dry-run] [--until STAGE] WORK_DIR KEYS_DIR"
+usage="Usage: build.sh [--lineage] [--dry-run] [--until STAGE] WORK_DIR KEYS_DIR"
 fail() { echo "$*" >&2; exit 1; }
 original=("$@")
 dry=
-until=check
+until=
+lineage=
 while [[ ${1:-} == --* ]]; do
   case $1 in
+    --lineage) lineage=1; shift ;;
     --dry-run) dry=1; shift ;;
     --until) until=${2:?$usage}; shift 2 ;;
     *) fail "$usage" ;;
   esac
 done
+[[ -z $lineage ]] || stages=(lineage-sources lineage-system lineage-sign lineage-check)
+until=${until:-${stages[${#stages[@]}-1]}}
 [[ " ${stages[*]} " == *" $until "* ]] || fail "Unknown stage: $until"
 work=${1:?$usage}
 keys=${2:?$usage}
 repo=$(cd "$(dirname "$0")/.." && pwd)
-src=$work/grapheneos
+tree=grapheneos
+[[ -z $lineage ]] || tree=lineage
+src=$work/$tree
 common=device/oneplus/sm8850-common
 
 # Files of ours that each stage uses. A change in them makes the stage run again.
@@ -31,9 +38,12 @@ inputs() {
     sources) echo manifest/graphene.env manifest/infiniti.xml ;;
     verify) echo manifest/graphene.env manifest/infiniti.xml manifest/verify.py ;;
     emulator) echo manifest/graphene.env scripts/emulator_test.sh ;;
-    kernel-*) echo kernel/build_full.sh kernel/sources.json kernel/patches scripts/check_modules.py scripts/elf64.py ;;
+    kernel-*) echo kernel/build_full.sh kernel/sources.json kernel scripts/check_modules.py scripts/elf64.py ;;
     system) echo device/apply.sh device patches hosts ;;
-    sign) echo scripts/sign.sh scripts/sign_inside.sh scripts/sign_args.py scripts/check_keys.sh ;;
+    lineage-sources) echo scripts/lineage_sources.xml scripts/lineage_vendor.xml ;;
+    lineage-system) echo scripts/lineage_sources.xml ;;
+    lineage-check) echo scripts/check_ota.py scripts/check_avb.py scripts/sparse.py scripts/stock_baseline.json ;;
+    sign | lineage-sign) echo scripts/sign.sh scripts/sign_inside.sh scripts/sign_args.py scripts/check_keys.sh ;;
     check) echo scripts/check_release.py scripts/check_avb.py scripts/check_modules.py scripts/check_ota.py \
       scripts/check_system.py scripts/sparse.py scripts/elf64.py scripts/stock_baseline.json scripts/public_test_keys.json ;;
   esac
@@ -46,6 +56,9 @@ needs() {
     system) echo verify kernel-C ;;
     sign) echo system ;;
     check) echo sign kernel-C ;;
+    lineage-system) echo lineage-sources ;;
+    lineage-sign) echo lineage-system ;;
+    lineage-check) echo lineage-sign ;;
   esac
 }
 
@@ -76,7 +89,7 @@ check_inputs() {
       fi
     done
   done
-  if [[ -f $repo/manifest/graphene.env ]]; then
+  if [[ -z $lineage && -f $repo/manifest/graphene.env ]]; then
     grep -qE '^GRAPHENE_TAG=[0-9]{10}$' "$repo/manifest/graphene.env" || { echo "sources: GRAPHENE_TAG is not set properly"; missing=1; }
     grep -qE '^GRAPHENE_MANIFEST_COMMIT=[0-9a-f]{40}$' "$repo/manifest/graphene.env" || { echo "sources: GRAPHENE_MANIFEST_COMMIT is not set properly"; missing=1; }
   fi
@@ -104,8 +117,12 @@ run_verify() {
   python3 "$repo/manifest/verify.py" tag "$src/.repo/manifests"
   python3 "$repo/manifest/verify.py" paths "$src/.repo/manifests"
   python3 "$repo/manifest/verify.py" commits
+  check_versions
+}
+
+# Every checkout must be exactly the listed version.
+check_versions() {
   cd "$src"
-  # Every checkout must be exactly the listed version.
   repo forall -c 'test "$(git rev-parse HEAD)" = "$(git rev-parse "$REPO_LREV^{commit}")" || { echo "$REPO_PATH differs" >&2; exit 1; }'
 }
 
@@ -128,25 +145,70 @@ run_emulator() {
 
 run_kernel() {
   bash "$repo/kernel/build_full.sh" "$1" "$work/kernel-src-$1" "$work/kernel-$1"
+  local file missing=0
+  for file in Image dtbo.img dtb include kernel.release Module.symvers modules system_dlkm.modules.blocklist \
+    modules.load.{system_dlkm,vendor_dlkm,vendor_boot,recovery}; do
+    [[ -e $work/kernel-$1/$file ]] || { echo "kernel/build_full.sh did not produce $file"; missing=1; }
+  done
+  ((missing == 0)) || fail "The kernel build is incomplete"
   python3 "$repo/scripts/check_modules.py" "$work/kernel-$1"
 }
 
 run_system() {
   bash "$repo/device/apply.sh" "$src" "$work/kernel-C"
+  package infiniti infiniti-cur-user "$work/unsigned"
+}
+
+# package PRODUCT LUNCH_TARGET OUTPUT_DIR
+package() {
   [[ -s $work/build_number ]] || date -u +%Y%m%d00 > "$work/build_number"
   BUILD_NUMBER=$(<"$work/build_number")
   export BUILD_NUMBER
-  android infiniti-cur-user m target-files-package otatools-package
-  mkdir -p "$work/unsigned"
-  cp "$src"/out/target/product/infiniti/obj/PACKAGING/target_files_intermediates/infiniti*target_files.zip "$work/unsigned/target_files.zip"
-  cp "$src"/out/host/linux-x86/obj/ETC/otatools-package*/otatools-package* "$work/unsigned/otatools.zip"
+  android "$2" m target-files-package otatools-package
+  mkdir -p "$3"
+  cp "$src"/out/target/product/infiniti/obj/PACKAGING/target_files_intermediates/"$1"*target_files.zip "$3/target_files.zip"
+  cp "$src"/out/host/linux-x86/obj/ETC/otatools-package*/otatools-package* "$3/otatools.zip"
 }
 
-run_sign() {
+run_lineage-sources() {
+  mkdir -p "$src"
+  cd "$src"
+  repo init -u https://github.com/LineageOS/android.git -b lineage-24.0 --depth=1 --git-lfs --no-clone-bundle
+  # The exact versions in LineageOS's 23 December 2026 build.
+  cp "$repo/scripts/lineage_sources.xml" .repo/manifests/pinned.xml
+  repo init -m pinned.xml
+  mkdir -p .repo/local_manifests
+  cp "$repo/scripts/lineage_vendor.xml" .repo/local_manifests/
+  repo sync -c -j8 --no-tags --no-clone-bundle --fail-fast --retry-fetches=3
+  check_versions
+}
+
+without() {
+  grep -v -e "$1" "$2" > "$2.new" || fail "$2 is not as expected"
+  ! cmp -s "$2" "$2.new" || fail "$2 has no $1"
+  mv "$2.new" "$2"
+}
+
+run_lineage-system() {
+  local vendor=$src/vendor/oneplus/infiniti
+  git -C "$vendor" checkout -q -- BoardConfigVendor.mk Android.mk
+  git -C "$src/$common" checkout -q -- BoardConfigCommon.mk
+  # Never package firmware such as abl and xbl, and keep verification on.
+  echo "# Firmware left out on purpose." > "$vendor/BoardConfigVendor.mk"
+  without add-radio-file "$vendor/Android.mk"
+  without '--flags 3' "$src/$common/BoardConfigCommon.mk"
+  # userdebug is the kind LineageOS releases and tests.
+  package lineage_infiniti lineage_infiniti-cp2a-userdebug "$work/lineage-unsigned"
+}
+
+run_sign() { sign_files unsigned signed; }
+run_lineage-sign() { sign_files lineage-unsigned lineage-signed; }
+
+sign_files() {
   [[ -n ${KEY_PASSPHRASE:-} ]] || { read -rsp "Key passphrase: " KEY_PASSPHRASE; echo; export KEY_PASSPHRASE; }
   bash "$repo/scripts/check_keys.sh" "$keys"
-  set_aside "$work/signed"
-  bash "$repo/scripts/sign.sh" "$work/unsigned" "$keys" "$work/signed"
+  set_aside "$work/$2"
+  bash "$repo/scripts/sign.sh" "$work/$1" "$keys" "$work/$2"
 }
 
 run_check() {
@@ -155,6 +217,14 @@ run_check() {
   unzip -q "$work/signed/target_files.zip" -d "$work/unpacked"
   python3 "$repo/scripts/check_release.py" "$work/unpacked" "$work/signed/ota.zip" --keys "$keys" \
     --avbtool "$src/external/avb/avbtool.py" --kernel "$work/kernel-C" --module-lists "$src/$common" --report "$work/report.json"
+}
+
+run_lineage-check() {
+  set_aside "$work/lineage-unpacked"
+  mkdir "$work/lineage-unpacked"
+  unzip -q "$work/lineage-signed/target_files.zip" -d "$work/lineage-unpacked"
+  python3 "$repo/scripts/check_ota.py" "$work/lineage-signed/ota.zip" "$work/lineage-unpacked/IMAGES" "$keys/releasekey.x509.pem"
+  python3 "$repo/scripts/check_avb.py" "$work/lineage-unpacked/IMAGES" "$src/external/avb/avbtool.py" "$keys/avb_pkmd.bin"
 }
 
 # Keep one older copy instead of deleting results.
@@ -181,7 +251,7 @@ fi
 [[ $(uname -sm) == "Linux x86_64" || -n ${BUILD_TEST:-} ]] || fail "Run this on the PC, inside the container"
 mkdir -p "$work/state" "$work/logs"
 work=$(cd "$work" && pwd)
-src=$work/grapheneos
+src=$work/$tree
 for stage in "${stages[@]}"; do
   print=$(fingerprint "$stage")
   if [[ -f $work/state/$stage && $(<"$work/state/$stage") == "$print" ]]; then
@@ -190,7 +260,7 @@ for stage in "${stages[@]}"; do
     rm -f "$work/state/$stage"
     echo "$stage: started, log in $work/logs/$stage.log"
     case $stage in
-      sign) run_sign ;; # needs the keyboard for the passphrase
+      sign | lineage-sign) "run_$stage" ;; # needs the keyboard for the passphrase
       kernel-*) (run_kernel "${stage#kernel-}") > "$work/logs/$stage.log" 2>&1 ;;
       *) ("run_$stage") > "$work/logs/$stage.log" 2>&1 ;;
     esac

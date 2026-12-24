@@ -1,6 +1,6 @@
 # Install day, and the way back
 
-> **Nothing on this page has been tried on this phone.** Agree each marked step before doing it.
+> **Nothing on this page has been tried on this phone.** Every marked step needs your separate approval on the day.
 >
 > 📱 = touches the phone. 🧨 = wipes the phone's data.
 
@@ -20,7 +20,7 @@ There is no dependable rescue if the phone can no longer reach its bootloader sc
 
 LineageOS avoids this by writing firmware to both copies. We do not allow that. A safer idea is to let OxygenOS's own updater install the full 17.0.2.301 package again, so B gets it the official way. **We have not confirmed that OxygenOS allows this.** Do not install until B is known to hold 17.0.2.301.
 
-**2. Installing normal LineageOS first breaks a rule above.** Its installer writes 41 firmware images, including `abl` and `xbl`. The version we examined matches ours in 40 of 41, but a newer download may not. **Stop here and decide:** build LineageOS without the firmware, skip it, or knowingly accept the risk.
+**2. LineageOS first, or straight to ours?** The plan is to test the hardware with a LineageOS we build ourselves, without its firmware. Never use LineageOS's official installer on this phone, because it writes `abl` and `xbl`. If our LineageOS build is not practical, the fallback is to skip it. [lineageos.md](lineageos.md) explains both.
 
 ## Before the day
 
@@ -44,7 +44,7 @@ Unpack `images.zip`. Use the files from the build that passed every check. Charg
 
 1. 📱 Restart to the bootloader (`adb reboot bootloader`). Run `fastboot getvar current-slot` and write down the answer.
 2. 📱 **Prove we can restore first.** Flash the stock `boot`, start OxygenOS, and check that it works. Go no further if this fails.
-3. LineageOS step: **decision needed**, see above.
+3. 📱🧨 **LineageOS test.** Do steps 5 to 9 below with the files from `lineage-signed`, then check calls, Wi-Fi, cameras, fingerprint and charging. **This deletes everything on the phone.** Use only a build that passed `lineage-check`. If you are using the fallback, skip this step.
 4. 📱 **Try our kernel without saving it,** stage A and then C, using `fastboot boot`. It has worked on this phone with a stock-style kernel. Our kernel also needs its own drivers, so OxygenOS is not expected to run with it. Only starting to recovery counts here, and how to do that without writing anything is **not worked out yet**.
 5. 📱 Restart to the bootloader and put our starting files on. After this OxygenOS will probably not start:
 

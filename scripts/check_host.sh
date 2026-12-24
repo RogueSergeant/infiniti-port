@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Is this PC able to do the build? Changes nothing except one temporary folder in WORK_DIR, removed at once.
-# Usage: check_host.sh WORK_DIR   Run it on Bazzite, then again inside the container.
+# Usage: check_host.sh WORK_DIR [FREE_GB]   FREE_GB is 400 unless given. Run it on Bazzite, then again inside the container.
 set -uo pipefail
 
-work=${1:?Usage: check_host.sh WORK_DIR}
+work=${1:?Usage: check_host.sh WORK_DIR [FREE_GB]}
+need=${2:-400}
 meminfo=${MEMINFO:-/proc/meminfo}
 kvm=${KVM_DEVICE:-/dev/kvm}
 container_mark=${CONTAINER_MARK:-/run/.containerenv}
@@ -25,7 +26,7 @@ memory=$(awk '/^MemTotal:/ {print int($2 / 1048576)}' "$meminfo")
 ((${memory:-0} >= 30)) && ok "$memory GiB memory" || bad "${memory:-0} GiB memory, needs a 32 GB machine"
 
 free=$(df -Pk "$work" | awk 'NR == 2 {print int($4 * 1024 / 1000000000)}')
-((${free:-0} >= 400)) && ok "$free GB free" || bad "${free:-0} GB free in $work, needs 400 GB"
+((${free:-0} >= need)) && ok "$free GB free" || bad "${free:-0} GB free in $work, needs $need GB"
 
 read -r device type < <(findmnt -nro SOURCE,FSTYPE -T "$work")
 device=${device%%\[*}
