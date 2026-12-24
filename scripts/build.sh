@@ -24,6 +24,8 @@ while [[ ${1:-} == --* ]]; do
     *) fail "$usage" ;;
   esac
 done
+ad_list=${no_ads:+without}
+ad_list=${ad_list:-with}
 [[ -z $lineage || -z $no_ads ]] || fail "--no-ad-list is only for our own build"
 [[ -z $lineage ]] || stages=(lineage-sources lineage-system lineage-sign lineage-check)
 until=${until:-${stages[${#stages[@]}-1]}}
@@ -207,11 +209,26 @@ run_system() {
   python3 "$repo/device/lint_modules.py" "$src"
   [[ -z $no_ads ]] || remove_ad_list
   package infiniti infiniti-cur-user "$work/unsigned"
+  echo "$BUILD_NUMBER $ad_list" > "$work/last_build"
+}
+
+# The phone and the reports must be able to tell a build with the ad list from one without.
+check_build_number() {
+  local number list
+  [[ -s $work/last_build && -s $work/build_number ]] || return 0
+  read -r number list < "$work/last_build"
+  [[ $list == "$ad_list" || $number != "$(<"$work/build_number")" ]] ||
+    fail "The last build was $list the ad list and this one is $ad_list it, but both would be number $number. Delete $work/build_number and run this again"
 }
 
 # package PRODUCT LUNCH_TARGET OUTPUT_DIR
 package() {
-  [[ -s $work/build_number ]] || date -u +%Y%m%d00 > "$work/build_number"
+  # Always higher than the last one, even on the same day.
+  if [[ ! -s $work/build_number ]]; then
+    read -r last _ < <(cat "$work/last_build" 2>/dev/null) || last=0
+    number=$(date -u +%Y%m%d00)
+    echo "$((number > last ? number : last + 1))" > "$work/build_number"
+  fi
   BUILD_NUMBER=$(<"$work/build_number")
   export BUILD_NUMBER
   android "$2" m "-j$(jobs)" target-files-package otatools-package
@@ -313,6 +330,7 @@ for stage in "${stages[@]}"; do
   if [[ -f $work/state/$stage && $(<"$work/state/$stage") == "$print" ]]; then
     echo "$stage: already done"
   else
+    [[ $stage != system ]] || check_build_number
     rm -f "$work/state/$stage"
     echo "$stage: started, log in $work/logs/$stage.log"
     case $stage in

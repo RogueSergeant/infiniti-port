@@ -149,7 +149,8 @@ def test_unfinished_update_in_misc(phone, data, name):
 @pytest.mark.parametrize("data,name", [
     (rf.field(1, 1), "initiated"), (rf.field(1, 2) + rf.field(5, 1) + rf.field(8, b"x/y:17"), "unverified"), (rf.field(1, 3), "merging"),
     (rf.field(1, 4), "merge-needs-reboot"), (rf.field(1, 5), "merge-completed"), (rf.field(1, 6) + rf.field(7, 4), "merge-failed"),
-    (rf.field(1, 7), "cancelled"), (rf.field(1, 99), "unknown"), (b"merging", "unknown"), (b"unverified", "unknown"),
+    (rf.field(1, 7), "cancelled"), (b"initiated", "unknown"), (b"cancelled", "unknown"), (b"none\n", "unknown"),
+    (rf.field(9, 1) + rf.field(12, 1), "unknown"), (b"\x08\x00\x08\x00", "unknown"), (rf.field(1, 0) + rf.field(5, 1), "unknown"), (rf.field(1, 99), "unknown"), (b"merging", "unknown"), (b"unverified", "unknown"),
     (b"error: no such command", "unknown"), (b"\n", "unknown"), (None, "unknown"),
 ])
 def test_unfinished_update_in_the_updaters_own_file(phone, data, name):
@@ -160,7 +161,7 @@ def test_unfinished_update_in_the_updaters_own_file(phone, data, name):
     assert f"updater: {name}" in phone.stop
 
 
-@pytest.mark.parametrize("data", [b"", b"none", rf.field(1, 0), rf.field(9, 1) + rf.field(12, 1)])
+@pytest.mark.parametrize("data", [b"", b"none", b"\x08\x00"])
 def test_finished_update(phone, data):
     phone.state.write_bytes(data)
     assert read(phone)["update"]["updater"] == "none"

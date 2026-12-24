@@ -48,7 +48,7 @@ bash scripts/make_keys.sh KEYS_DIR WORK_DIR
 
 | Signing says | What it means | What to do |
 |---|---|---|
-| `Do not use these keys again` | A key was found on the drive | Delete the keys and make new ones. If the phone already uses them, that means a wipe |
+| `Do not use these keys again` | A key was found on the drive. Signing keeps refusing these keys, from public fingerprints saved in `WORK_DIR/leaked-keys.txt` | Delete the keys and make new ones. If the phone already uses them, that means a wipe |
 | `The search for leaked keys could not finish` | A file could not be read. **The keys may be fine** | **Keep the keys.** Run signing again: it searches what was left behind first. If it says this twice, stop and ask |
 | `Signing was interrupted` | It was stopped before the search, for example because memory ran out | The same. Do not delete the `.unfinished` folder it names, because the next run searches it |
 

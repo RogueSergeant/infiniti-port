@@ -1,6 +1,8 @@
 """Look for our unlocked private keys inside files. Any hit means a key has reached a place it must not be.
 
-find_keys.py UNLOCKED_KEYS_DIR FOLDER...
+find_keys.py UNLOCKED_KEYS_DIR NOTE FOLDER...
+
+The name of each key it finds is added to the file NOTE at once, so that it is known even if the search is then stopped.
 
 Exit codes: 0 nothing found, 10 a key was found, anything else means the search could not finish.
 
@@ -84,8 +86,8 @@ def scan_file(path, keys):
     return found
 
 
-def scan(folders, keys, unread=None):
-    """Keys found. Adds what could not be searched to unread, or stops there if that is not given."""
+def scan(folders, keys, unread=None, found=lambda path, name: None):
+    """Keys found, also passed to found() straight away. Adds what could not be searched to unread, or stops there if that is not given."""
     problems = []
 
     def skip(error):
@@ -99,7 +101,9 @@ def scan(folders, keys, unread=None):
                 if path.is_symlink() or not path.is_file():
                     continue
                 try:
-                    problems += [f"{path} contains the unlocked key {name}" for name in sorted(scan_file(path, keys))]
+                    for name in sorted(scan_file(path, keys)):
+                        found(path, name)
+                        problems.append(f"{path} contains the unlocked key {name}")
                 except FileNotFoundError:
                     pass  # a tool deleted its own temporary file
                 except Exception as error:  # damaged zips fail in many ways, and the rest must still be searched
@@ -108,8 +112,17 @@ def scan(folders, keys, unread=None):
 
 
 if __name__ == "__main__":
-    unread = []
-    found = scan(sys.argv[2:], load(sys.argv[1]), unread)
-    for line in found + unread:
+    keys, note, unread = load(sys.argv[1]), sys.argv[2], []
+
+    def tell(path, name):
+        print(f"{path} contains the unlocked key {name}", file=sys.stderr, flush=True)
+        try:
+            with open(note, "a") as f:
+                f.write(name.rsplit(".", 1)[0] + "\n")
+        except OSError as error:  # the key was still found
+            print(f"could not note this: {error}", file=sys.stderr, flush=True)
+
+    found = scan(sys.argv[3:], keys, unread, tell)
+    for line in unread:
         print(line, file=sys.stderr)
     sys.exit(FOUND if found else 1 if unread else 0)
