@@ -54,7 +54,7 @@ It checks the kernel folder's load lists, but Android uses the ones in the devic
 
 ### Drivers stock loads and we do not
 
-The build reads LineageOS's load lists in the device tree, not the ones the kernel build makes. A normal start loads 681 different drivers on stock and 563 on ours. 555 are the same, including `msm_video`. **No charging, display, audio, modem or camera driver is missing by name.** This compares names and the hardware listed in stock's device tree. It does not show that our versions work.
+The build reads LineageOS's load lists in the device tree, not the ones the kernel build makes. A normal start loads 681 different drivers on stock and 563 on ours. 555 are the same, including `msm_video`. **No charging, display, audio, modem or camera driver is missing by name.** These are counts of the load lists. A few listed drivers are also blocked, so they never load: `slc_perfmon`, `can-bcm`, `can-gw`, `can-raw`, `kheaders` and `ptp_kvm` on both, and `ipclite_test` and `oplus_data_record` on stock. This compares names and the hardware listed in stock's device tree. It does not show that our versions work.
 
 | Stock only (126) | What we know |
 |---|---|
@@ -63,6 +63,7 @@ The build reads LineageOS's load lists in the device tree, not the ones the kern
 | `ntc_switch`, `oplus_fan` | **Heat:** they switch temperature sensors and run a fan. None of the 16 hardware variants in stock's `dtbo` has either |
 | `cpufreq_bouncing` | **Heat:** OnePlus's extra control of how long the processor stays at top speed. The other heat drivers are the same. Watch the temperature under long loads |
 | `mem-offline` | Turns off unused memory to save power |
+| `ipclite_test` | A test we leave out. It is on stock's load list, but stock's blocklist stops it loading. It is also on the kernel folder's list, so a comparison with that list will name it |
 | `oplus_bsp_dfr_pmic_watchdog` and other `oplus_bsp_dfr_*`, `storage_log`, `mtk_wdt` | Crash reports, logs and restarting after a freeze. The phone may need a long press of the power button if it hangs |
 | `oplus_bsp_zram_opt`, `oplus_bsp_mglru_opt`, `oplus_bsp_sched_*`, `oplus_bsp_geas_*`, `iolimit_pid` and similar | Speed tuning for memory, storage and apps |
 | `oplus_network_*`, `oplus_wifi*`, `oplus_connectivity_*` | Network tuning, and satellite messaging |
