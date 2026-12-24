@@ -3,6 +3,7 @@ import resource
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 import zipfile
@@ -158,7 +159,7 @@ common.Cleanup()
     "delta_generator": """#!/usr/bin/env python3
 import hashlib, pathlib, subprocess, sys
 args = dict(a[2:].split("=", 1) for a in sys.argv[1:])
-search = subprocess.run(["python3", "/scripts/find_keys.py", "/dev/shm/keys", "/work", "/out"], capture_output=True, text=True)
+search = subprocess.run(["python3", "/scripts/find_keys.py", "/dev/shm/keys", "/tmp/note", "/work", "/out"], capture_output=True, text=True)
 with open("/out/during.log", "a") as f:
     f.write(f"searched\\n{search.stderr}")
 if "out_maximum_signature_size_file" in args:
@@ -204,7 +205,7 @@ def make_tools(tmp, programs, tools=None):
 
 
 def sign(signing, image, **options):
-    return script(signing / "project/scripts/sign.sh", signing / "work/build", signing / "keys", signing / "work/out", ENGINE="docker", IMAGE=image, **options)
+    return script(signing / "project/scripts/sign.sh", signing / "work/build", signing / "keys", signing / "work/out", **{"ENGINE": "docker", "IMAGE": image, **options})
 
 
 def unlocked(folder):
@@ -285,7 +286,7 @@ def test_a_leaked_key_stops_signing(signing, image, leak):
     make_tools(signing, {**TOOLS, "img_from_target_files": f"#!/bin/bash\n{leak}\ncp \"$1\" \"$2\"\n"})
     result = sign(signing, image)
     assert result.returncode != 0 and "Do not use these keys again" in result.stderr and "contains the unlocked key" in result.stderr
-    assert left(signing) == ["build"]
+    assert left(signing) == ["build", "leaked-keys.txt"]
 
 
 def test_search_finds_every_form_of_a_key(keys, tmp_path):
@@ -431,13 +432,13 @@ def test_find_keys_exit_codes(keys, tmp_path):
     shutil.copy(keys / "avb.pem", folder)
 
     def code():
-        return subprocess.run(["python3", rf.ROOT / "scripts/find_keys.py", folder, place], capture_output=True).returncode
+        return subprocess.run(["python3", rf.ROOT / "scripts/find_keys.py", folder, tmp_path / "note", place], capture_output=True).returncode
     assert code() == 0
     shutil.copy(keys / "avb.pem", place)
     assert code() == 10
     (folder / "avb.pem").write_text("junk")
     assert code() not in (0, 10)
-    assert subprocess.run(["python3", rf.ROOT / "scripts/find_keys.py", folder, place / "none"], capture_output=True).returncode not in (0, 10)
+    assert subprocess.run(["python3", rf.ROOT / "scripts/find_keys.py", folder, tmp_path / "note", place / "none"], capture_output=True).returncode not in (0, 10)
 
 
 def kill_signing(signing, image, leak):
@@ -468,7 +469,7 @@ def test_key_left_by_a_killed_signing_is_found(signing, image):
     result = sign(signing, image)
     assert result.returncode != 0 and "last signing was interrupted" in result.stderr
     assert "contains the unlocked key platform.pk8" in result.stderr and "Do not use these keys again" in result.stderr
-    assert left(signing) == ["build"]
+    assert left(signing) == ["build", "leaked-keys.txt"]
 
 
 def test_leftovers_survive_a_wrong_passphrase(signing, image):
@@ -533,3 +534,110 @@ def test_a_typed_passphrase_still_works(tmp_path, work):
     for command, *args in (["make_keys.sh", tmp_path / "new", work], ["check_keys.sh", tmp_path / "new"]):
         result = subprocess.run(["bash", rf.ROOT / "scripts" / command, *args], input=typed, capture_output=True, text=True, timeout=300, env=env)
         assert result.returncode == 0, result.stderr
+
+
+def leftovers(signing):
+    folder = signing / "work/out.unfinished.abc/work"
+    folder.mkdir(parents=True)
+    return folder
+
+
+def unlock(signing, name, target):
+    rf.run("openssl", "pkcs8", "-inform", "DER", "-in", signing / f"keys/{name}.pk8", "-passin", f"pass:{rf.PASSPHRASE}", "-topk8", "-nocrypt",
+           "-outform", "DER", "-out", target)
+
+
+def test_leftovers_are_kept_until_they_were_really_searched(signing, image):
+    folder = leftovers(signing)
+    with zipfile.ZipFile(folder / "bad.zip", "w") as z:
+        z.writestr("a", "content")
+    (folder / "bad.zip").write_bytes((folder / "bad.zip").read_bytes().replace(b"content", b"CONTENT", 1))
+    for _ in range(2):
+        result = sign(signing, image)
+        assert result.returncode != 0 and "could not finish" in result.stderr and "Do not use these keys again" not in result.stderr
+        assert left(signing) == ["build", "out.unfinished.abc"] and (folder / "bad.zip").exists()
+    (folder / "bad.zip").unlink()
+    assert sign(signing, image).returncode == 0 and left(signing) == ["build", "out"]
+
+
+def test_a_found_key_counts_even_if_it_cannot_be_noted(tmp_path, made_keys):
+    """For example because the drive is full."""
+    unlocked, place = tmp_path / "unlocked", tmp_path / "place"
+    unlocked.mkdir()
+    place.mkdir()
+    rf.run("openssl", "pkcs8", "-inform", "DER", "-in", made_keys / "nfc.pk8", "-passin", f"pass:{rf.PASSPHRASE}", "-topk8", "-nocrypt",
+           "-outform", "DER", "-out", unlocked / "nfc.pk8")
+    shutil.copy(unlocked / "nfc.pk8", place / "x")
+    result = subprocess.run([sys.executable, rf.ROOT / "scripts/find_keys.py", unlocked, tmp_path / "none/note", place], capture_output=True, text=True)
+    assert result.returncode == 10 and "contains the unlocked key nfc" in result.stderr and "could not note" in result.stderr
+
+
+def test_leftovers_are_kept_if_the_leak_could_not_be_noted(signing, image):
+    folder = leftovers(signing)
+    unlock(signing, "nfc", folder / "a")
+    source = signing / "project/scripts/find_keys.py"
+    source.write_text(source.read_text().replace('open(note, "a")', 'open("/none/note", "a")'))
+    result = sign(signing, image)
+    assert result.returncode != 0 and "Do not use these keys again" in result.stderr and "may be fine" not in result.stderr
+    assert (folder / "a").exists()
+
+
+def test_leak_found_in_a_search_that_was_stopped(signing, image, work, tmp_path):
+    folder = leftovers(signing)
+    unlock(signing, "platform", folder / "a")
+    with (folder / "b").open("wb") as f:
+        f.truncate(60 << 30)  # takes no space, but takes a while to search
+    env = fake(signing / "bin", "engine", f'#!/bin/bash\nshift\nexec docker run --cidfile {signing}/cid "$@"\n')
+    process = subprocess.Popen(["bash", signing / "project/scripts/sign.sh", signing / "work/build", signing / "keys", signing / "work/out"],
+                               env={**os.environ, **env, "ENGINE": "engine", "IMAGE": image, "KEY_PASSPHRASE": rf.PASSPHRASE}, stderr=subprocess.PIPE, text=True)
+    for _ in range(80):
+        if list((signing / "work").glob("out.unfinished.*/work/leaked")):
+            break
+        time.sleep(0.1)
+    rf.run("docker", "kill", (signing / "cid").read_text().strip())
+    errors = process.communicate(timeout=60)[1]
+    assert process.returncode != 0 and "Do not use these keys again" in errors and "platform" in errors
+    assert (folder / "a").exists()
+    # The next run must refuse, whatever happens to the leftovers.
+    shutil.rmtree(folder.parent)
+    assert "Do not use these keys again" in sign(signing, "none").stderr
+    # New keys are fine.
+    shutil.rmtree(signing / "keys")
+    assert script("make_keys.sh", tmp_path / "new", work).returncode == 0
+    shutil.copytree(tmp_path / "new", signing / "keys")
+    for path in (signing / "work").glob("out.unfinished.*"):
+        shutil.rmtree(path)
+    assert sign(signing, image).returncode == 0
+
+
+def test_a_leak_is_remembered_without_storing_a_secret(signing, image):
+    make_tools(signing, {**TOOLS, "img_from_target_files": "#!/bin/bash\ncp /dev/shm/keys/avb.pem /dev/shm/keys/releasekey.pk8 /work/\n"})
+    assert "Do not use these keys again" in sign(signing, image).stderr
+    text = (signing / "work/leaked-keys.txt").read_text()
+    public = [rf.run("openssl", "x509", "-in", signing / "keys/releasekey.x509.pem", "-pubkey", "-noout"), (signing / "keys/avb_public.pem").read_bytes()]
+    assert set(text.split()) == {rf.hashlib.sha256(p).hexdigest() for p in public}
+    make_tools(signing, TOOLS)
+    result = sign(signing, "none", ENGINE="false")
+    assert result.returncode != 0 and "Do not use these keys again" in result.stderr and "avb" in result.stderr and "releasekey" in result.stderr
+
+
+def test_leak_noted_by_a_run_that_was_killed_completely(signing):
+    """If sign.sh itself was killed too, only the note in its folder is left."""
+    (leftovers(signing) / "leaked").write_text("nfc\n")
+    result = sign(signing, "none")
+    assert result.returncode != 0 and "Do not use these keys again" in result.stderr and "nfc" in result.stderr
+    assert (signing / "work/leaked-keys.txt").exists()
+
+
+def test_new_keys_are_not_blamed_for_an_old_leak(signing, image):
+    """The note names keys as they were in that run. Someone may have made new ones since."""
+    (leftovers(signing) / "leaked").write_text("nfc\n")
+    (signing / "work/out.unfinished.abc/ids").write_text(f"{'a' * 64} nfc\n{'b' * 64} media\n")
+    assert sign(signing, image).returncode == 0
+    assert (signing / "work/leaked-keys.txt").read_text() == "a" * 64 + "\n"
+
+
+def test_unreadable_public_keys_stop_signing_after_a_leak(signing):
+    (signing / "work/leaked-keys.txt").write_text("0" * 64 + "\n")
+    (signing / "keys/nfc.x509.pem").write_text("junk")
+    assert "cannot read the public part of nfc" in sign(signing, "none").stderr
