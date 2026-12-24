@@ -13,6 +13,9 @@ import tarfile
 
 import baseline
 
+# video.ko is a second build of the video driver, with the same exported names as msm_video.ko.
+# Stock and LineageOS's load lists use only msm_video.ko, and no driver needs video.ko.
+LEFT_OUT = {"video.ko"}
 PLACES = ("system_dlkm", "vendor_dlkm", "vendor_boot", "recovery")
 
 
@@ -113,7 +116,7 @@ def main():
     dist, lists, audio, out = map(pathlib.Path, sys.argv[1:])
     image = (dist / "Image").read_bytes()
     version = release(image)
-    modules = {p.name: p.read_bytes() for p in sorted(dist.glob("*.ko"))}
+    modules = {p.name: p.read_bytes() for p in sorted(dist.glob("*.ko")) if p.name not in LEFT_OUT}
     symvers, problems = merge_symbols(dist, modules)
     for name, data in modules.items():
         built_for = baseline.read_module(data)[2].split()[0]

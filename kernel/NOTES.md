@@ -102,9 +102,11 @@ It shows that the patches compile and link with the right compiler and give the 
 
 ## Full build
 
-`build_full.sh STAGE WORK_DIR OUT_DIR` runs the same Bazel command as LineageOS, using only the commits in `sources.json`. Its Bazel step has finished once, on GitHub for stage A (run 51593042483, commit 0ca8673), so LineageOS's kernel, drivers and device trees compile from these pins. `collect.py` then stopped because it looked for `vmlinux.symvers` in the wrong place. That is fixed, but the whole script has not yet run to the end, and nobody has examined the drivers it makes.
+`build_full.sh STAGE WORK_DIR OUT_DIR` runs the same Bazel command as LineageOS, using only the commits in `sources.json`. Its Bazel step has finished for all three stages, on GitHub (run 51609200248, commit a5fd822), so LineageOS's kernel, drivers and device trees compile from these pins, with and without our patches. `collect.py` then stopped because two drivers export the same five names. That is fixed, but **the script has not yet run to the end**, and nothing has been tried on a phone.
 
-That build took 60 minutes on a 16 GB GitHub runner, plus about 10 for downloads. Sampled once a minute, memory in use peaked at 4.9 GB and disk use at 33 GB, using `TRIM=1`.
+The builds took 71 to 98 minutes on a 16 GB GitHub runner. Sampled once a minute, memory in use peaked at 4.8 GB and disk use at 35 GB, using `TRIM=1`.
+
+In each stage every driver in the load lists was built, and every symbol and checksum the 640 drivers import is provided. Stage A and B drivers have the same checksums. All 640 stage A drivers have wrong checksums for stage C's kernel, so never mix them.
 
 `--dry-run` checks the host, that every pinned commit can be downloaded, and that the patches apply. It says nothing about whether the drivers compile.
 
@@ -113,11 +115,11 @@ Differences from LineageOS's own build:
 - projects are fetched by commit instead of with `repo`, and the project list Kleaf needs is written by `fetch.py`
 - stages B and C are committed locally with fixed details, so the version string is repeatable
 
-`dist_files.txt` names every file LineageOS's rules should install: 640 drivers, 12 `.dtb` files, 24 `.dtbo` files and 35 others. It was worked out by reading the pinned build rules, not from a finished build. All 476 drivers in LineageOS's load lists are in it. It also names 55 vendor drivers that no load list mentions, and 21 of Google's own test drivers. The core kernel's `vmlinux.symvers` is not installed, so `build_full.sh` takes it from the build output. The `Module.symvers` that is installed is an empty placeholder.
+`dist_files.txt` names every file LineageOS's rules install: 640 drivers, 12 `.dtb` files, 24 `.dtbo` files and 35 others. The finished builds match it. It includes all 476 drivers in LineageOS's load lists, 55 vendor drivers that no load list mentions, and 21 of Google's own test drivers. The core kernel's `vmlinux.symvers` is not installed, so `build_full.sh` takes it from the build output. The `Module.symvers` that is installed is an empty placeholder.
 
 `record.py` runs before anything can fail on the contents. It writes `WORK_DIR/record`: sizes and hashes of every file, differences from `dist_files.txt`, load lists, header names, driver versions, imported checksums and the merged `Module.symvers`. It never copies drivers or images.
 
-The build prints 607 warnings, none from our patches (stage A has none). 548 are redefined names in device tree headers, and 508 of those are for another phone. The other 40 include our phone: one header changes the meaning of the regulator mode names, so `L2F` gets modes 1 and 2 where the source seems to intend 2 and 3. The stock 17.0.2.301 firmware has the same values, so leave it alone.
+Each stage prints 584 compiler and configuration warnings, the same number with and without our patches. 548 are redefined names in device tree headers, and 508 of those are for another phone. The other 40 include our phone: one header changes the meaning of the regulator mode names, so `L2F` gets modes 1 and 2 where the source seems to intend 2 and 3. The stock 17.0.2.301 firmware has the same values, so leave it alone.
 
 `collect.py` then writes the layout `scripts/check_modules.py` and `device/apply.py` read. LineageOS's build installs the audio headers without their `audio/` folder; `collect.py` puts it back, because `device/apply.py` expects it. It stops if a driver in a load list was not built, if any driver has a different version string, or if two export the same symbol. The merged `Module.symvers` is made from the kernel's list and the checksums inside each finished driver. That method was tried on the stock drivers: all 3,502 checksums they import from each other matched.
 

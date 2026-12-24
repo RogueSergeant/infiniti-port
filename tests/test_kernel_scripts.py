@@ -457,11 +457,28 @@ def fill_dist(dist):
     return drivers
 
 
+def test_collect_leaves_out_the_spare_video_driver_only(dist):
+    (dist[0] / "msm_video.ko").write_bytes(built_module("msm_vidc_fw_dump", 5))
+    (dist[0] / "video.ko").write_bytes(built_module("msm_vidc_fw_dump", 5))
+    result = run_collect(dist)
+    assert result.returncode == 0, result.stderr
+    assert (run_record(dist) / "errors.txt").read_text() == ""
+    assert not (dist[-1] / "modules/video.ko").exists() and (dist[-1] / "modules/msm_video.ko").exists()
+    (dist[0] / "other.ko").write_bytes(built_module("msm_vidc_fw_dump", 5))
+    assert "exported by msm_video.ko and other.ko" in run_collect(dist).stderr
+
+
+def test_collect_stops_if_a_load_list_wants_a_left_out_driver(dist):
+    (dist[0] / "video.ko").write_bytes(built_module("from_video", 5))
+    (dist[1] / "modules.load.vendor_dlkm").write_text("video.ko\n")
+    assert "wants video.ko" in run_collect(dist).stderr
+
+
 def test_collect_a_full_size_build(dist):
     drivers = fill_dist(dist)
     result = run_collect(dist)
     assert result.returncode == 0, result.stderr
-    assert result.stdout == f"6.12.81-4k: {len(drivers)} drivers, {len(drivers) + 1} symbols\n"
+    assert result.stdout == f"6.12.81-4k: {len(drivers) - 1} drivers, {len(drivers)} symbols\n"
     assert len(drivers) == 640
 
 
@@ -481,7 +498,7 @@ def test_record_a_full_size_build(dist):
     assert {name for _, _, name in rows} == {*DIST_FILES, "vmlinux.symvers", "out_dir/.config"}
     size, digest, _ = next(r for r in rows if r[2] == "super.img")
     assert (int(size), digest) == (9, hashlib.sha256(b"super.img").hexdigest())
-    assert len((out / "Module.symvers").read_text().splitlines()) == 641
+    assert len((out / "Module.symvers").read_text().splitlines()) == 640
     assert len((out / "vermagic.txt").read_text().splitlines()) == 640
     assert "usr/include/linux/msm_ipa.h" in (out / "headers.txt").read_text().split()
 
