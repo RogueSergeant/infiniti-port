@@ -72,7 +72,7 @@ Three other values are removed:
 
 **Kept:** all other carrier values, including 4G calling and Wi-Fi calling for the UK networks LineageOS lists. Calls use `org.codeaurora.ims` and Wi-Fi calling uses `vendor.qti.iwlan`. Both are installed, and their package names were read from the EU firmware.
 
-GrapheneOS's own `CarrierConfig2` is not used. It reads Google's carrier database, which only Pixels ship, and it would replace the app that reads these settings. Do not add it. This build uses Android's `CarrierConfig` and its public list of network access points, so some networks may need settings entered by hand.
+GrapheneOS's own `CarrierConfig2` is not used. It reads Google's carrier database, which only Pixels ship, and it would replace the app that reads these settings. Do not add it. This build uses Android's `CarrierConfig` and its public list of network access points. That list has data and calling entries for O2, EE, Vodafone and Three in the UK. Smaller networks may need settings entered by hand.
 
 The check prints the settings GrapheneOS does not define. Those have no effect on Android itself, but Qualcomm's calling app may read them.
 
