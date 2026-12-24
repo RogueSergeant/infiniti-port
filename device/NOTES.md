@@ -40,6 +40,14 @@ If a bank app misbehaves, try these in order, one at a time:
 | `system_dlkm.modules.blocklist` | At start, the vendor script `system_dlkm_modprobe.sh` skips the drivers it lists |
 | `include/` | Qualcomm's display, audio, data and NFC code does not compile without these headers |
 
+### Drivers left out
+
+`exclude_drivers.txt` names 25 drivers that LineageOS's kernel rules build but the phone does not need, with a reason for each: four Qualcomm tests, and 21 files from Google's KUnit tests. `apply.py` leaves them out, and stops if a driver that stays depends on one, if one is in a load list we did not expect, or if a driver cannot be read. It compares the symbols and names inside the built drivers, as `depmod` does.
+
+- `ipclite_test` was in LineageOS's load list and its blocklist, so it never loaded. It is gone from the list. The blocklist line stays and does no harm.
+- `test-kit` stays. Despite its name, OnePlus's charging driver needs it.
+- Checked against the 561 drivers in the stock 17.0.2.301 `vendor_dlkm` and `system_dlkm`: nothing that stays needs one of these. Our own kernel's drivers do not exist yet, so the build repeats the check.
+
 ## What differs from LineageOS
 
 - **Verified boot:** `--flags 3` and the public test keys are gone. `apply.py` makes a throwaway key in `out/` for the build. Signing must replace it, and the release check fails if any image still uses it (`tests/test_device_avb_key.py`).

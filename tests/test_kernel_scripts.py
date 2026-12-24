@@ -1,3 +1,4 @@
+import hashlib
 import importlib
 import io
 import json
@@ -355,7 +356,7 @@ def test_baseline_then_symbol_report(tmp_path):
 
 # collect.py and build_full.sh
 
-def built_module(symbol, checksum, release="6.12.81-4k", gpl=True, crc=True):
+def built_module(symbol, checksum, release="6.12.81-4k", gpl=True, crc=True, extra=()):
     """Build a minimal .ko exporting one symbol with a checksum."""
     names = [("__ksymtab_" + symbol, 5, 0)] + [("__crc_" + symbol, 6, 4)] * crc
     strtab, symbols = b"\0", bytes(24)
@@ -364,7 +365,7 @@ def built_module(symbol, checksum, release="6.12.81-4k", gpl=True, crc=True):
         strtab += name.encode() + b"\0"
     bodies = [(".modinfo", 1, f"vermagic={release} SMP \0".encode(), 0), (".symtab", 2, symbols, 3), (".strtab", 3, strtab, 0),
               (".shstrtab", 3, None, 0), ("__ksymtab_gpl" if gpl else "__ksymtab", 1, bytes(8), 0),
-              ("__kcrctab", 1, struct.pack("<2I", 0, checksum), 0)]
+              ("__kcrctab", 1, struct.pack("<2I", 0, checksum), 0), *extra]
     shstr = b"\0" + b"".join(b[0].encode() + b"\0" for b in bodies)
     data, headers = b"", [bytes(64)]
     for name, kind, body, link in bodies:
@@ -372,7 +373,7 @@ def built_module(symbol, checksum, release="6.12.81-4k", gpl=True, crc=True):
         start = shstr.index(b"\0" + name.encode() + b"\0") + 1
         headers.append(struct.pack("<2I4Q2I2Q", start, kind, 0, 0, 64 + len(data), len(body), link, 0, 1, 0))
         data += body
-    header = b"\x7fELF\x02\x01\x01" + bytes(9) + struct.pack("<2HI3QI6H", 1, 183, 1, 0, 0, 64 + len(data), 0, 64, 0, 0, 64, 7, 4)
+    header = b"\x7fELF\x02\x01\x01" + bytes(9) + struct.pack("<2HI3QI6H", 1, 183, 1, 0, 0, 64 + len(data), 0, 64, 0, 0, 64, len(headers), 4)
     return header + data + b"".join(headers)
 
 
@@ -387,10 +388,18 @@ def pack_headers(folder, names, prefix="usr/include/"):
             tar.addfile(entry, io.BytesIO(name.encode()))
 
 
+DIST_FILES = (KERNEL / "dist_files.txt").read_text().split()
+
+
 @pytest.fixture
 def dist(tmp_path):
+    """Every file LineageOS's rules put in dist, but two stand-in drivers, plus the symbol list build_full.sh adds."""
     folder, lists = tmp_path / "dist", tmp_path / "lists"
-    folder.mkdir()
+    (folder / "out_dir").mkdir(parents=True)
+    (folder / "out_dir/.config").write_text("CONFIG_X=y\n")
+    for name in DIST_FILES:
+        if not name.endswith(".ko"):
+            (folder / name).write_text("" if name == "Module.symvers" else name)
     lists.mkdir()
     (folder / "Image").write_bytes(b"x\0Linux version 6.12.81-4k (build-user@build-host) y\0Linux version %s (%s@%s)\0")
     (folder / "vmlinux.symvers").write_text("0x00000001\tcore\tvmlinux\tEXPORT_SYMBOL\t\n")
@@ -399,8 +408,7 @@ def dist(tmp_path):
     (folder / "system_dlkm.modules.load").write_text("kernel/drivers/a.ko\n")
     for place in collect.PLACES[1:]:
         (lists / f"modules.load.{place}").write_text("b.ko\na.ko\n")
-    for name, text in {"a.dtb": "one", "b.dtb": "two", "dtb.img": "twoone", "dtbo.img": "x", "system_dlkm.modules.blocklist": "blocklist zram\n"}.items():
-        (folder / name).write_text(text)
+    (folder / "dtb.img").write_text("".join(sorted(n for n in DIST_FILES if n.endswith(".dtb"))))
     audio = tmp_path / "audio"
     (audio / "linux").mkdir(parents=True)
     (audio / "linux/msm_audio.h").write_text("source")
@@ -420,7 +428,7 @@ def test_collect_makes_the_agreed_layout(dist):
         "Image", "Module.symvers", "dtb", "dtb.img", "dtbo.img", "include", "kernel.release", "modules",
         "modules.load.recovery", "modules.load.system_dlkm", "modules.load.vendor_boot", "modules.load.vendor_dlkm",
         "system_dlkm.modules.blocklist"]
-    assert sorted(p.name for p in (out / "dtb").iterdir()) == ["a.dtb", "b.dtb"]
+    assert sorted(p.name for p in (out / "dtb").iterdir()) == [n for n in DIST_FILES if n.endswith(".dtb")]
     assert sorted(str(p.relative_to(out / "include")) for p in (out / "include").rglob("*.h")) == [
         "audio/linux/msm_audio.h", "display/drm/sde_drm.h", "linux/msm_ipa.h", "linux/qti-smmu-proxy.h"]
     assert (out / "include/audio/linux/msm_audio.h").read_text() == "linux/msm_audio.h"
@@ -431,6 +439,87 @@ def test_collect_makes_the_agreed_layout(dist):
         "0x00000001\tcore\tvmlinux\tEXPORT_SYMBOL\t", "0x00000abc\tfrom_a\ta\tEXPORT_SYMBOL_GPL\t",
         "0x00000002\tfrom_b\tb\tEXPORT_SYMBOL\t"]
     assert sorted(p.name for p in (out / "modules").iterdir()) == ["a.ko", "b.ko"]
+
+
+def fill_dist(dist):
+    """Replace the two stand-in drivers with one of every driver LineageOS's rules name."""
+    folder, lists = dist[:2]
+    for name in ("a.ko", "b.ko"):
+        (folder / name).unlink()
+    drivers = [n for n in DIST_FILES if n.endswith(".ko")]
+    for i, name in enumerate(drivers):
+        (folder / name).write_bytes(built_module(f"from_{i}", i))
+    (folder / "system_dlkm.modules.load").write_text("kernel/net/can/can.ko\n")
+    for place, source in {"vendor_dlkm": "vendor_dlkm.modules.load", "vendor_boot": "vendor_boot.modules.load",
+                          "recovery": "vendor_boot.modules.load.recovery"}.items():
+        stock = (KERNEL / "baseline" / source).read_text().split()
+        (lists / f"modules.load.{place}").write_text("".join(f"{n}\n" for n in stock if n in drivers))
+    return drivers
+
+
+def test_collect_a_full_size_build(dist):
+    drivers = fill_dist(dist)
+    result = run_collect(dist)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == f"6.12.81-4k: {len(drivers)} drivers, {len(drivers) + 1} symbols\n"
+    assert len(drivers) == 640
+
+
+def run_record(dist):
+    out = dist[0].parent / "record"
+    result = subprocess.run([sys.executable, str(KERNEL / "record.py"), str(dist[0]), str(out)], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    return out
+
+
+def test_record_a_full_size_build(dist):
+    fill_dist(dist)
+    out = run_record(dist)
+    assert (out / "errors.txt").read_text() == ""
+    assert (out / "differences.txt").read_text() == ""
+    rows = [line.split(" ", 2) for line in (out / "files.txt").read_text().splitlines()]
+    assert {name for _, _, name in rows} == {*DIST_FILES, "vmlinux.symvers", "out_dir/.config"}
+    size, digest, _ = next(r for r in rows if r[2] == "super.img")
+    assert (int(size), digest) == (9, hashlib.sha256(b"super.img").hexdigest())
+    assert len((out / "Module.symvers").read_text().splitlines()) == 641
+    assert len((out / "vermagic.txt").read_text().splitlines()) == 640
+    assert "usr/include/linux/msm_ipa.h" in (out / "headers.txt").read_text().split()
+
+
+def test_record_never_copies_drivers_or_images(dist):
+    out = run_record(dist)
+    assert sorted(p.name for p in out.iterdir()) == [
+        "Module.symvers", "differences.txt", "errors.txt", "files.txt", "headers.txt", "imports.txt", "modules.dep", "modules.load",
+        "system_dlkm.modules.blocklist", "system_dlkm.modules.load", "vendor_boot.modules.load", "vendor_dlkm.modules.blocklist",
+        "vendor_dlkm.modules.load", "vermagic.txt", "vmlinux.symvers"]
+
+
+def test_record_lists_missing_and_unexpected_files(dist):
+    lines = (run_record(dist) / "differences.txt").read_text().splitlines()
+    assert "+a.ko" in lines and "-lkdtm.ko" not in lines and "-msm_drm.ko" in lines
+
+
+@pytest.mark.parametrize("breakage, part", [
+    (lambda d: (d / "vmlinux.symvers").unlink(), "symbols"),
+    (lambda d: (d / "a.ko").write_bytes(b"broken"), "symbols"),
+    (lambda d: (d / "b.ko").write_bytes(built_module("core", 2)), "symbols"),
+    (lambda d: (d / "canoe_perf_kernel-uapi-headers.tar.gz").write_bytes(b"broken"), "headers"),
+])
+def test_record_keeps_everything_else_when_one_part_fails(dist, breakage, part):
+    breakage(dist[0])
+    out = run_record(dist)
+    assert f"{part}: " in (out / "errors.txt").read_text()
+    assert "super.img" in (out / "files.txt").read_text()
+    assert (out / "system_dlkm.modules.load").read_text() == "kernel/drivers/a.ko\n"
+    if part == "headers":
+        assert "\tfrom_a\ta\t" in (out / "Module.symvers").read_text()
+
+
+def test_record_reads_import_checksums(dist):
+    entry = struct.pack("<Q56s", 0xABC, b"needed_symbol")
+    data = built_module("from_a", 1, extra=[("__versions", 1, entry, 0)])
+    (dist[0] / "a.ko").write_bytes(data)
+    assert (run_record(dist) / "imports.txt").read_text() == "a.ko 0x00000abc needed_symbol\n"
 
 
 DEVICE = pathlib.Path(os.environ.get("DEVICE_DIR", KERNEL.parent / "device"))
@@ -453,7 +542,7 @@ def test_device_apply_accepts_the_layout(dist, tmp_path, monkeypatch):
     apply.import_headers(top, dist[-1] / "include")
     kernel = top / apply.KERNEL
     assert [p.name for p in kernel.glob("*/*.ko")].count("c.ko") == 1 and (kernel / "vendor_dlkm/c.ko").is_file()
-    assert sorted(p.name for p in (kernel / "dtb").iterdir()) == ["a.dtb", "b.dtb"]
+    assert sorted(p.name for p in (kernel / "dtb").iterdir()) == [n for n in DIST_FILES if n.endswith(".dtb")]
     for name in apply.NEEDED_HEADERS:
         assert (top / apply.HEADERS / "include" / name).is_file()
 
@@ -470,7 +559,7 @@ def test_device_apply_accepts_the_layout(dist, tmp_path, monkeypatch):
     lambda d, l: (l / "modules.load.recovery").write_text(""),
     lambda d, l: (d / "system_dlkm.modules.load").unlink(),
     lambda d, l: (d / "system_dlkm.modules.blocklist").unlink(),
-    lambda d, l: (d / "a.dtb").unlink(),
+    lambda d, l: (d / "canoe.dtb").unlink(),
     lambda d, l: [p.unlink() for p in d.glob("*.dtb")],
     lambda d, l: (d / "canoe_perf_kernel-uapi-headers.tar.gz").unlink(),
     lambda d, l: pack_headers(d, [n for n in HEADERS if "audio" not in n]),
@@ -480,6 +569,60 @@ def test_device_apply_accepts_the_layout(dist, tmp_path, monkeypatch):
 def test_collect_fails_on_an_incomplete_build(dist, breakage):
     breakage(*dist[:2])
     assert run_collect(dist).returncode != 0
+
+
+FAKE_BAZEL = """#!/usr/bin/env bash
+set -e
+for argument; do case $argument in --destdir=*) dist=${argument#*=} ;; --output_root=*) root=${argument#*=} ;; esac; done
+cp -R "$FAKE_DIST" "$dist"
+rm "$dist/vmlinux.symvers"
+[ -z "$FAKE_BROKEN" ] || rm "$dist/a.ko"
+mkdir -p "$root/x/sandbox/bin/common/kernel_aarch64"
+touch "$root/x/sandbox/bin/common/kernel_aarch64/vmlinux.symvers"
+for config in $FAKE_CONFIGS; do
+  mkdir -p "$root/x/$config/bin/common/kernel_aarch64"
+  cp "$FAKE_DIST/vmlinux.symvers" "$root/x/$config/bin/common/kernel_aarch64/"
+  [ "$config" != different ] || echo >> "$root/x/$config/bin/common/kernel_aarch64/vmlinux.symvers"
+done
+"""
+FAKE_FETCH = """import os, pathlib, shutil, sys
+root, mode = pathlib.Path(sys.argv[1]), sys.argv[2]
+if mode == "lists":
+    shutil.copytree(os.environ["FAKE_LISTS"], root, dirs_exist_ok=True)
+elif mode == "full":
+    (root / "tools").mkdir(parents=True, exist_ok=True)
+    (root / "tools/bazel").write_text(os.environ["FAKE_BAZEL"])
+    (root / "tools/bazel").chmod(0o755)
+    audio = root / "vendor/oneplus/sm8850-modules/qcom/opensource/audio-kernel/include/uapi/audio"
+    shutil.copytree(os.environ["FAKE_AUDIO"], audio, dirs_exist_ok=True)
+elif mode == "manifest":
+    print("<manifest/>")
+"""
+
+
+@pytest.mark.parametrize("configs, broken, error", [
+    ("arm64-fastbuild", "", ""), ("one two", "", ""), ("", "", "made no vmlinux.symvers"),
+    ("one different", "", "made different vmlinux.symvers"), ("one", "1", "wants a.ko, which was not built")])
+def test_build_full_whole_script_with_a_stand_in_for_bazel(dist, tmp_path, configs, broken, error):
+    scripts = tmp_path / "kernel"
+    scripts.mkdir()
+    for name in ("build_full.sh", "collect.py", "baseline.py", "record.py", "dist_files.txt"):
+        shutil.copy(KERNEL / name, scripts)
+    (scripts / "fetch.py").write_text(FAKE_FETCH)
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin/uname").write_text("#!/bin/sh\necho Linux x86_64\n")
+    (tmp_path / "bin/uname").chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "FAKE_BAZEL": FAKE_BAZEL, "FAKE_CONFIGS": configs, "FAKE_BROKEN": broken,
+           "FAKE_DIST": str(dist[0]), "FAKE_LISTS": str(dist[1]), "FAKE_AUDIO": str(dist[2]), "TRIM": "0"}
+    for _ in range(2):
+        result = subprocess.run([str(scripts / "build_full.sh"), "A", "work", "out"], cwd=tmp_path, env=env, capture_output=True, text=True)
+        assert (result.returncode == 0) == (not error), result.stderr
+        assert "super.img" in (tmp_path / "work/record/files.txt").read_text()
+    if not error:
+        assert (tmp_path / "out/kernel.release").read_text() == "6.12.81-4k\n"
+        assert "\tcore\tvmlinux\t" in (tmp_path / "out/Module.symvers").read_text()
+    else:
+        assert error in result.stderr and not (tmp_path / "out/kernel.release").exists()
 
 
 @pytest.mark.parametrize("arguments", [[], ["A"], ["D", "work", "out"], ["A", "work", "out", "--dryrun"]])

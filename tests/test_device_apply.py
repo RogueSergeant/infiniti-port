@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 from pathlib import Path
 
@@ -14,6 +15,20 @@ spec = importlib.util.spec_from_file_location("device_apply", ROOT / "device/app
 a = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(a)
 LISTS = {"system_dlkm": ["zram.ko"], "vendor_boot": ["ufs.ko"], "recovery": ["ufs.ko", "touch.ko"], "vendor_dlkm": ["touch.ko", "wifi.ko"]}
+
+
+def driver(info="depends=", needs=(), provides=()):
+    """A minimal .ko: its module information and its symbol table."""
+    strings, table = b"\0", bytes(24)
+    for symbol, section in [*((n, 0) for n in needs), *(("__ksymtab_" + p, 1) for p in provides)]:
+        table += struct.pack("<I2BH2Q", len(strings), 0, 0, section, 0, 0)
+        strings += symbol.encode() + b"\0"
+    names = b"\0.modinfo\0.symtab\0.strtab\0"
+    body, heads = b"", bytes(64)
+    for name, kind, data, link in ((1, 1, info.encode() + b"\0", 0), (10, 2, table, 3), (18, 3, strings, 0), (0, 3, names, 0)):
+        heads += struct.pack("<2I4Q2I2Q", name, kind, 0, 0, 64 + len(body), len(data), link, 0, 1, 0)
+        body += data
+    return b"\x7fELF\x02\x01\x01" + bytes(9) + struct.pack("<2HI3QI6H", 1, 183, 1, 0, 0, 64 + len(body), 0, 64, 0, 0, 64, 5, 4) + body + heads
 
 
 def git(repo, *args):
@@ -54,6 +69,7 @@ def world(tmp_path):
     (port / "device/patches/device/x/0001-b.patch").write_text(make_patch(top / "device/x", "x.mk", "line 3\n", ""))
     (port / "device/remove.txt").write_text("# note\ndevice/x radio\ndevice/x old.mk\n")
     (port / "device/overlay/vendor/y/Android.bp").write_text("extra")
+    (port / "device/exclude_drivers.txt").write_text("# note\nfake_test.ko - a test\nlisted-test.ko vendor_dlkm a listed test\n")
     shutil.copy(ROOT / "device/apply.py", port / "device")
     shutil.copy(ROOT / "device/apply.sh", port / "device")
     shutil.copy(ROOT / "hosts/generate.py", port / "hosts")
@@ -80,7 +96,7 @@ def kernel(tmp_path):
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
         (folder / name).write_text(name)
     for name in ("zram", "ufs", "touch", "net/wifi", "spare"):
-        (folder / f"modules/{name}.ko").write_text(name)
+        (folder / f"modules/{name}.ko").write_bytes(driver(f"name={name}\0depends="))
     for place, names in LISTS.items():
         (folder / f"modules.load.{place}").write_text("\n".join(names) + "\n")
     return folder
@@ -199,11 +215,111 @@ def test_incomplete_kernel_is_refused(world, kernel, name):
 
 def test_unbuilt_and_repeated_drivers_are_refused(world, kernel):
     (kernel / "modules/copy").mkdir()
-    (kernel / "modules/copy/ufs.ko").write_text("x")
+    (kernel / "modules/copy/ufs.ko").write_bytes(driver())
     refuse(world, "two copies of ufs.ko", kernel)
     shutil.rmtree(kernel / "modules/copy")
     (kernel / "modules/ufs.ko").unlink()
     refuse(world, "not built", kernel)
+
+
+@pytest.fixture
+def test_drivers(kernel):
+    """The kernel folder with two drivers to leave out. One is in a load list, and one needs the other."""
+    (kernel / "modules/fake_test.ko").write_bytes(driver(provides=["fake_symbol"]))
+    (kernel / "modules/listed-test.ko").write_bytes(driver("depends=fake_test", needs=["fake_symbol"], provides=["listed_symbol"]))
+    with (kernel / "modules.load.vendor_dlkm").open("a") as f:
+        f.write("listed-test.ko\n")
+    return kernel
+
+
+def test_test_drivers_are_left_out(world, test_drivers):
+    done = run(world[1], world[0], test_drivers)
+    assert done.returncode == 0, done.stderr
+    shipped = {p.name for p in (world[0] / a.KERNEL).glob("*/*.ko")}
+    assert shipped == {"zram.ko", "ufs.ko", "touch.ko", "wifi.ko", "spare.ko"}
+
+
+@pytest.mark.parametrize("info, needs", [
+    ("depends=other,fake_test", []), ("depends=", ["fake_symbol"]), ("depends=\0softdep=pre: other fake_test", []),
+    ("depends=\0softdep=post: listed-test", []), ("depends=listed_test", []), ("depends=\0weakdep=fake_test", [])])
+@pytest.mark.parametrize("name", ["spare", "ufs", "zram", "net/wifi"])
+def test_driver_that_something_needs_is_not_left_out(world, test_drivers, info, needs, name):
+    (test_drivers / f"modules/{name}.ko").write_bytes(driver(info, needs))
+    refuse(world, f"{Path(name).name}.ko needs", test_drivers)
+    assert not (world[0] / a.KERNEL).exists()
+
+
+def test_similar_names_are_not_a_conflict(world, test_drivers):
+    (test_drivers / "modules/spare.ko").write_bytes(driver("description=needs fake_test\0depends=fake_test2", ["fake_symbol2"]))
+    assert run(world[1], world[0], test_drivers).returncode == 0
+
+
+@pytest.mark.parametrize("place, name", [("system_dlkm", "fake_test"), ("vendor_boot", "listed-test"), ("recovery", "fake_test"), ("vendor_dlkm", "fake_test")])
+def test_excluded_driver_in_an_unexpected_load_list_is_refused(world, test_drivers, place, name):
+    with (test_drivers / f"modules.load.{place}").open("a") as f:
+        f.write(f"{name}.ko\n")
+    refuse(world, f"{name}.ko is in the {place} load list", test_drivers)
+
+
+@pytest.mark.parametrize("data", [b"", b"text", driver()[:50], driver()[:100], driver()[:-10], driver().replace(b".modinfo", b".nothing")])
+def test_unreadable_driver_is_refused(world, kernel, data):
+    (kernel / "modules/spare.ko").write_bytes(data)
+    refuse(world, "cannot read driver spare.ko", kernel)
+
+
+@pytest.mark.parametrize("name, driver_name", [("modules.load", "listed-test.ko"), ("modules.load.recovery", "wifi.ko"), ("modules.load.vendor_boot", "absent.ko")])
+def test_device_tree_list_must_match_the_shipped_drivers(world, test_drivers, name, driver_name):
+    """The build reads the lists in the device tree, so a driver left out here must be gone from them too."""
+    folder = world[0] / a.COMMON
+    folder.mkdir(parents=True)
+    good = "touch.ko\n" if name != "modules.load.vendor_boot" else "ufs.ko\n"
+    (folder / name).write_text(good)
+    assert run(world[1], world[0], test_drivers).returncode == 0
+    (folder / name).write_text(good + driver_name + "\n")
+    refuse(world, "lists drivers that are not in", test_drivers)
+
+
+@pytest.mark.parametrize("line", ["fake", "fake.ko", "fake.ko -", "fake.ko nowhere why", "fake.ko system_dlkm why", "fake_test.ko - twice"])
+def test_bad_exclude_line_is_refused(world, kernel, line):
+    with (world[1] / "device/exclude_drivers.txt").open("a") as f:
+        f.write(line + "\n")
+    refuse(world, "bad line", kernel)
+
+
+def test_exclude_list():
+    excluded = a.read_excluded(ROOT / "device/exclude_drivers.txt")
+    assert len(excluded) == 25 and {n: p for n, p in excluded.items() if p} == {"ipclite_test.ko": "vendor_dlkm"}
+    assert "test-kit.ko" not in excluded, "OnePlus's charging driver needs it"
+    common = ROOT / "device/patches/device/oneplus/sm8850-common/0001-graphene-base.patch"
+    assert "\n-ipclite_test.ko\n" in common.read_text()
+
+
+@pytest.mark.skipif(not (ROOT / "kernel/dist_files.txt").exists(), reason="kernel/dist_files.txt is on another branch")
+def test_exclude_list_matches_the_kernel_rules():
+    built = set((ROOT / "kernel/dist_files.txt").read_text().split())
+    assert set(a.read_excluded(ROOT / "device/exclude_drivers.txt")) <= built
+
+
+@pytest.mark.skipif(not (ROOT / "kernel/baseline").exists(), reason="kernel/baseline is on another branch")
+def test_no_stock_driver_needs_an_excluded_one():
+    excluded, needed_by = set(a.read_excluded(ROOT / "device/exclude_drivers.txt")), {}
+    for path in (ROOT / "kernel/baseline").glob("*.modules.dep"):
+        for line in path.read_text().splitlines():
+            name, _, needs = line.partition(":")
+            for other in needs.split():
+                needed_by.setdefault(other.split("/")[-1], set()).add(name.split("/")[-1])
+    assert "oplus_chg_v2.ko" in needed_by["test-kit.ko"]
+    assert {n: needed_by[n] - excluded for n in excluded if needed_by.get(n, set()) - excluded} == {}
+
+
+@pytest.mark.skipif(not os.environ.get("PORT_STOCK_DRIVERS"), reason="PORT_STOCK_DRIVERS must hold the drivers from one stock partition")
+def test_real_drivers():
+    files = {p.name: p for p in Path(os.environ["PORT_STOCK_DRIVERS"]).rglob("*.ko")}
+    excluded = a.read_excluded(ROOT / "device/exclude_drivers.txt")
+    assert files.keys() - excluded.keys() == a.leave_out(files, {}, excluded).keys()
+    if "test-kit.ko" in files:
+        with pytest.raises(a.ApplyError, match="oplus_chg_v2.ko needs test-kit.ko"):
+            a.leave_out(files, {}, {"test-kit.ko": None})
 
 
 def test_kernel_folder_is_required(world):
