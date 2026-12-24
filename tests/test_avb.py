@@ -164,3 +164,12 @@ def test_wrong_guest_key_fails(keys, other_keys, avbtool, tmp_path, monkeypatch,
     monkeypatch.setitem(check_avb.PUBLIC_KEYS, "avb_sha1", {key_sha1(other_keys): "testkey_rsa4096"} if public else {})
     found = problems(folder, avbtool, keys)
     assert text in found and "does not contain our key" in found
+
+
+@pytest.mark.parametrize("name", list(rf.CHAINS))
+def test_one_image_left_with_the_builds_own_key(images, keys, other_keys, avbtool, tmp_path, name):
+    """The unsigned build uses a throwaway key. Forgetting to replace it on any single image must fail."""
+    throwaway = rf.make_images(tmp_path / "throwaway", other_keys, avbtool)
+    shutil.copy(throwaway / f"{name}.img", images)
+    found = problems(images, avbtool, keys)
+    assert f"{name}: signed with an unknown key" in found and "signature or hash check failed" in found

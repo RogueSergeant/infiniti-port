@@ -31,6 +31,9 @@ tree=grapheneos
 [[ -z $lineage ]] || tree=lineage
 src=$work/$tree
 common=device/oneplus/sm8850-common
+# LineageOS releases userdebug. user is closer to our own build.
+variant=${LINEAGE_VARIANT:-user}
+[[ $variant == user || $variant == userdebug ]] || fail "LINEAGE_VARIANT must be user or userdebug"
 
 # Files of ours that each stage uses. A change in them makes the stage run again.
 inputs() {
@@ -41,9 +44,9 @@ inputs() {
     kernel-*) echo kernel/build_full.sh kernel/sources.json kernel scripts/check_modules.py scripts/elf64.py ;;
     system) echo device/apply.sh device patches hosts ;;
     lineage-sources) echo scripts/lineage_sources.xml scripts/lineage_vendor.xml ;;
-    lineage-system) echo scripts/lineage_sources.xml ;;
+    lineage-system) echo device/apply.sh device patches manifest/infiniti.xml ;;
     lineage-check) echo scripts/check_ota.py scripts/check_avb.py scripts/sparse.py scripts/stock_baseline.json scripts/public_test_keys.json ;;
-    sign | lineage-sign) echo scripts/sign.sh scripts/sign_inside.sh scripts/sign_args.py scripts/check_keys.sh ;;
+    sign | lineage-sign) echo scripts/sign.sh scripts/sign_inside.sh scripts/sign_args.py scripts/check_keys.sh scripts/check_swap.sh ;;
     check) echo scripts/check_release.py scripts/check_avb.py scripts/check_modules.py scripts/check_ota.py \
       scripts/check_system.py scripts/sparse.py scripts/elf64.py scripts/stock_baseline.json scripts/public_test_keys.json ;;
   esac
@@ -67,6 +70,7 @@ fingerprint() {
   read -ra files < <(inputs "$1" | tr '\n' ' ')
   {
     (cd "$repo" && find "${files[@]}" -type f -not -name '*.pyc' -print0 | LC_ALL=C sort -z | xargs -0 openssl dgst -sha256 -r)
+    [[ $1 != lineage-system ]] || echo "$variant"
     for need in $(needs "$1"); do cat "$work/state/$need" 2>/dev/null || echo "$need not done"; done
   } | openssl dgst -sha256 -r | cut -d' ' -f1
 }
@@ -126,6 +130,20 @@ check_versions() {
   repo forall -c 'test "$(git rev-parse HEAD)" = "$(git rev-parse "$REPO_LREV^{commit}")" || { echo "$REPO_PATH differs" >&2; exit 1; }'
 }
 
+# Below 60 GiB of memory, allow one job for every 4 GiB. BUILD_JOBS overrides this.
+jobs() {
+  local threads memory
+  threads=$(getconf _NPROCESSORS_ONLN)
+  memory=$(awk '/^MemTotal:/ {print int($2 / 1048576)}' "${MEMINFO:-/proc/meminfo}" 2>/dev/null || true)
+  if [[ -n ${BUILD_JOBS:-} ]]; then
+    echo "$BUILD_JOBS"
+  elif ((${memory:-60} < 60 && memory / 4 < threads)); then
+    echo $((memory / 4 > 0 ? memory / 4 : 1))
+  else
+    echo "$threads"
+  fi
+}
+
 # The Android build tools do not work with bash's strict settings, so each step is checked by hand.
 android() {
   (
@@ -139,7 +157,9 @@ android() {
 }
 
 run_emulator() {
-  android sdk_phone64_x86_64-cur-user m
+  # Reading the whole project needs the most memory in one go, so find out early.
+  android sdk_phone64_x86_64-cur-user m "-j$(jobs)" nothing || fail "Could not prepare the build. 'Killed' in this log means not enough memory"
+  android sdk_phone64_x86_64-cur-user m "-j$(jobs)"
   android sdk_phone64_x86_64-cur-user bash "$repo/scripts/emulator_test.sh"
 }
 
@@ -164,7 +184,7 @@ package() {
   [[ -s $work/build_number ]] || date -u +%Y%m%d00 > "$work/build_number"
   BUILD_NUMBER=$(<"$work/build_number")
   export BUILD_NUMBER
-  android "$2" m target-files-package otatools-package
+  android "$2" m "-j$(jobs)" target-files-package otatools-package
   mkdir -p "$3"
   cp "$src"/out/target/product/infiniti/obj/PACKAGING/target_files_intermediates/"$1"*target_files.zip "$3/target_files.zip"
   cp "$src"/out/host/linux-x86/obj/ETC/otatools-package*/otatools-package* "$3/otatools.zip"
@@ -190,15 +210,11 @@ without() {
 }
 
 run_lineage-system() {
-  local vendor=$src/vendor/oneplus/infiniti
-  git -C "$vendor" checkout -q -- BoardConfigVendor.mk Android.mk
   git -C "$src/$common" checkout -q -- BoardConfigCommon.mk
   # Never package firmware such as abl and xbl, and keep verification on.
-  echo "# Firmware left out on purpose." > "$vendor/BoardConfigVendor.mk"
-  without add-radio-file "$vendor/Android.mk"
+  bash "$repo/device/apply.sh" --firmware-only "$src"
   without '--flags 3' "$src/$common/BoardConfigCommon.mk"
-  # userdebug is the kind LineageOS releases and tests.
-  package lineage_infiniti lineage_infiniti-cp2a-userdebug "$work/lineage-unsigned"
+  package lineage_infiniti "lineage_infiniti-cp2a-$variant" "$work/lineage-unsigned"
 }
 
 run_sign() { sign_files unsigned signed; }
@@ -223,6 +239,7 @@ run_lineage-check() {
   set_aside "$work/lineage-unpacked"
   mkdir "$work/lineage-unpacked"
   unzip -q "$work/lineage-signed/target_files.zip" -d "$work/lineage-unpacked"
+  grep -qx "ro.build.type=$variant" "$work/lineage-unpacked/SYSTEM/build.prop" || fail "This is not a $variant build"
   python3 "$repo/scripts/check_ota.py" "$work/lineage-signed/ota.zip" "$work/lineage-unpacked/IMAGES" "$keys/releasekey.x509.pem"
   python3 "$repo/scripts/check_avb.py" "$work/lineage-unpacked/IMAGES" "$src/external/avb/avbtool.py" "$keys/avb_pkmd.bin"
 }

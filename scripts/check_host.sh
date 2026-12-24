@@ -24,6 +24,8 @@ threads=$(nproc)
 # A 32 GB machine shows a little less, because some is reserved.
 memory=$(awk '/^MemTotal:/ {print int($2 / 1048576)}' "$meminfo")
 ((${memory:-0} >= 30)) && ok "$memory GiB memory" || bad "${memory:-0} GiB memory, needs a 32 GB machine"
+swap=$(awk '/^SwapTotal:/ {print int($2 / 1048576)}' "$meminfo")
+((${memory:-0} >= 60)) || warn "Android 17 may need over 55 GiB at once, this PC has ${memory:-0} GiB plus ${swap:-0} GiB of swap"
 
 free=$(df -Pk "$work" | awk 'NR == 2 {print int($4 * 1024 / 1000000000)}')
 ((${free:-0} >= need)) && ok "$free GB free" || bad "${free:-0} GB free in $work, needs $need GB"

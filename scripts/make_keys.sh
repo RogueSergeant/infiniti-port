@@ -9,6 +9,7 @@ keys=${1:?Usage: make_keys.sh NEW_KEYS_DIR AVBTOOL}
 avbtool=$(realpath "${2:?Usage: make_keys.sh NEW_KEYS_DIR AVBTOOL}")
 names=(bluetooth gmscompat_lib media networkstack nfc platform releasekey sdk_sandbox shared)
 
+source "$(dirname "${BASH_SOURCE[0]}")/check_swap.sh"
 [[ ! -e $keys ]] || { echo "$keys already exists, refusing to touch it" >&2; exit 1; }
 if [[ -z ${KEY_PASSPHRASE:-} ]]; then
   read -rsp "New key passphrase: " KEY_PASSPHRASE; echo

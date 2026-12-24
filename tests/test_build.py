@@ -46,7 +46,10 @@ def project(tmp_path):
            f'[ ! -e {tmp_path}/no-dtbo ] || rm "$3/dtbo.img"\n')
     script("patches/a.patch", "x")
     script("hosts/hosts", "x")
-    script("device/apply.sh", f'echo apply >> {log}\nmkdir -p "$1/build"\n')
+    script("device/apply.sh", f'''echo apply "$1" >> {log}
+[ "$1" != --firmware-only ] || {{ cd "$2/{VENDOR}" && rm -f Android.mk BoardConfigVendor.mk; exit; }}
+mkdir -p "$1/build"
+''')
     script("scripts/check_modules.py", f"open({str(log)!r}, 'a').write('modules\\n')\n")
     script("scripts/emulator_test.sh", f"echo emulator >> {log}\n")
     script("scripts/check_keys.sh", f"echo keys >> {log}\n")
@@ -78,7 +81,7 @@ X
     for path in tools.iterdir():
         path.chmod(0o755)
     with rf.zipfile.ZipFile(tmp_path / "small.zip", "w") as z:
-        z.writestr("a", "b")
+        z.writestr("SYSTEM/build.prop", "ro.build.type=user\n")
     tree = tmp_path / "lineage-tree"
     for folder, files in LINEAGE.items():
         (tree / folder).mkdir(parents=True)
@@ -199,11 +202,13 @@ def lineage(build, project):
     return lambda *args: build("--lineage", *args)
 
 
-def test_lineage_does_not_need_the_other_teams_files(lineage, project):
+def test_lineage_needs_the_firmware_patch_but_not_our_kernel(lineage, project):
     (project / "kernel/build_full.sh").unlink()
-    (project / "device/apply.sh").unlink()
     result = lineage("--dry-run")
     assert result.returncode == 0 and [x.split(":")[0] for x in result.stdout.splitlines()] == LINEAGE_STAGES
+    (project / "device/apply.sh").unlink()
+    result = lineage("--dry-run")
+    assert result.returncode != 0 and "lineage-system: device/apply.sh is missing" in result.stdout
 
 
 def test_lineage_is_built_without_firmware_and_checked(lineage, build):
@@ -211,13 +216,32 @@ def test_lineage_is_built_without_firmware_and_checked(lineage, build):
     assert result.returncode == 0, result.stdout + result.stderr + str(logs(build))
     assert finished(result) == LINEAGE_STAGES
     assert result.log[-4:] == ["keys", "sign", "check_ota.py", "check_avb.py"]
-    assert "lunch lineage_infiniti-cp2a-userdebug" in result.log
+    assert result.log.index("apply --firmware-only") < result.log.index("lunch lineage_infiniti-cp2a-user")
     tree = build.work / "lineage"
-    assert "abl" not in (tree / VENDOR / "BoardConfigVendor.mk").read_text()
-    assert (tree / VENDOR / "Android.mk").read_text() == "LOCAL_PATH := x\nendif\n"
+    assert not (tree / VENDOR / "BoardConfigVendor.mk").exists()
     assert (tree / COMMON / "BoardConfigCommon.mk").read_text() == "BOARD_AVB_ENABLE := true\n"
     assert (build.work / "lineage-signed").exists() and not (build.work / "signed").exists()
     assert lineage().log == []
+
+
+def test_lineage_kind_can_be_changed_and_is_checked(build, lineage, tmp_path):
+    lineage()
+    result = build("--lineage", LINEAGE_VARIANT="userdebug")
+    assert "lunch lineage_infiniti-cp2a-userdebug" in result.log
+    # The stand-in build is still a user build, so asking for userdebug must fail the check.
+    assert result.returncode != 0 and "This is not a userdebug build" in logs(build)["lineage-check.log"]
+    assert build("--lineage", LINEAGE_VARIANT="eng").returncode != 0
+
+
+@pytest.mark.parametrize("memory,options,expected", [
+    (32, {}, 7), (64, {}, None), (3, {}, 1), (32, {"BUILD_JOBS": "3"}, 3),
+])
+def test_fewer_jobs_with_less_memory(build, tmp_path, memory, options, expected):
+    threads = os.cpu_count()
+    (tmp_path / "meminfo").write_text(f"MemTotal: {memory * 1000000} kB\n")
+    result = build("--until", "emulator", MEMINFO=str(tmp_path / "meminfo"), **options)
+    expected = threads if expected is None else min(expected, threads)
+    assert [x for x in result.log if x.startswith("m ")] == [f"m -j{expected} nothing", f"m -j{expected}"]
 
 
 def test_lineage_with_firmware_fails_its_check(lineage, tmp_path):
@@ -228,11 +252,11 @@ def test_lineage_with_firmware_fails_its_check(lineage, tmp_path):
 
 def test_lineage_stops_if_its_files_changed_shape(lineage, build):
     lineage("--until", "lineage-sources")
-    tree = build.work / "lineage" / VENDOR
-    (tree / "Android.mk").write_text("nothing here\n")
+    tree = build.work / "lineage" / COMMON
+    (tree / "BoardConfigCommon.mk").write_text("nothing here\n")
     rf.run("/usr/bin/git", "-C", tree, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qam", "t")
     result = lineage()
-    assert result.returncode != 0 and "m target-files-package otatools-package" not in result.log
+    assert result.returncode != 0 and not [x for x in result.log if x.startswith("m ")]
 
 
 def test_lineage_versions_are_all_exact():

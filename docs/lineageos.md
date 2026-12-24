@@ -24,15 +24,32 @@ The 41 firmware partitions: `abl`, `aop`, `aop_config`, `bluetooth`, `cpucp`, `c
 
 ## Our build (the default)
 
-`build.sh --lineage` uses the same source versions as that official build, with three differences:
+`build.sh --lineage` uses the same source versions as that official build, with four differences:
 
 - The 41 firmware partitions are removed.
 - Verification stays on.
 - It is signed with our keys.
+- It is a `user` build instead of `userdebug`.
 
 `lineage-check` then refuses the result if it contains any partition beyond the expected 16. The same partition check, given the official zip's list, rejects it.
 
-It is a `userdebug` build, the kind LineageOS releases. That makes it easier to investigate problems and **less secure, so use it only for testing**, not for banking or daily use.
+## Which kind of build, and the bank check
+
+> **Proposed plan change, waiting for your approval.** The approved plan tests both banks on LineageOS and goes back to OxygenOS if either fails. We propose keeping that check, but not treating a failure there as final.
+
+LineageOS releases `userdebug` builds, which are meant for testing. Our GrapheneOS build is a `user` build, the normal kind for daily use. From reading the source, LineageOS can be built as `user` too. The only change we make is the build name, `lineage_infiniti-cp2a-user`. As a result:
+
+- Recovery refuses any package that we did not sign, and any older package. On `userdebug` it asks instead.
+- Recovery gives no root access over USB and has fewer menu options, so problems are harder to investigate.
+- Debugging tools and test-only security exceptions are left out.
+
+This is **unproven**: LineageOS does not release `user` builds, and we have not built one. If it cannot be built, use `LINEAGE_VARIANT=userdebug` in front of the build command. Then test **hardware only**, and test the banks first on our own `user` build.
+
+**What a bank result on LineageOS means:**
+
+- **A pass** is encouraging, not proof.
+- **A failure does not prove that our build would fail,** on either kind of build. LineageOS has no Google Play, and adding it afterwards would break verification. Our build can use GrapheneOS's sandboxed Google Play. A `userdebug` build gives a bank one more reason to refuse.
+- **The deciding test** is on our own build. If either bank fails there, go back to OxygenOS.
 
 **Not tested yet:** nothing has been built. LineageOS does not test it with verification on, so it may need fixes. Leaving out the firmware also means the slot it is installed to must already hold 17.0.2.301. See the first question in [install-day.md](install-day.md).
 

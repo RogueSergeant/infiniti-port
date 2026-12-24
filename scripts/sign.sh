@@ -25,6 +25,7 @@ for file in target_files.zip otatools.zip; do
 done
 [[ ! -e $out ]] || { echo "$out already exists" >&2; exit 1; }
 case $keys/ in "$(dirname "$here")"/* | "$build"/*) echo "Keep the keys outside the project and build folders" >&2; exit 1 ;; esac
+source "$here/check_swap.sh"
 [[ -n ${KEY_PASSPHRASE:-} ]] || { read -rsp "Key passphrase: " KEY_PASSPHRASE; echo; }
 
 mkdir -p "$(dirname "$out")"

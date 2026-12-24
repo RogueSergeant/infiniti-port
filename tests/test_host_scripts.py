@@ -18,13 +18,13 @@ def host(tmp_path):
     (tmp_path / "kvm").touch()
     (tmp_path / "in_container").touch()
 
-    def check(memory=32500000, container=True, work="work", kvm="kvm", args=(), **changes):
+    def check(memory=32500000, swap=8388608, container=True, work="work", kvm="kvm", args=(), **changes):
         tools = tmp_path / "bin"
         tools.mkdir(exist_ok=True)
         for name, body in {**GOOD, **changes}.items():
             (tools / name).write_text(f"#!/bin/sh\n{body}\n")
             (tools / name).chmod(0o755)
-        (tmp_path / "meminfo").write_text(f"MemTotal:       {memory} kB\nMemFree: 1 kB\n")
+        (tmp_path / "meminfo").write_text(f"MemTotal:       {memory} kB\nMemFree: 1 kB\nSwapTotal:      {swap} kB\n")
         env = {"PATH": f"{tools}:/usr/bin:/bin", "MEMINFO": str(tmp_path / "meminfo"), "KVM_DEVICE": str(tmp_path / kvm),
                "CONTAINER_MARK": str(tmp_path / ("in_container" if container else "none"))}
         return subprocess.run(["bash", rf.ROOT / "scripts/check_host.sh", tmp_path / work, *args], env=env, capture_output=True, text=True)
@@ -55,6 +55,12 @@ def test_more_space_can_be_asked_for(host):
     assert host(df=big, args=["800"]).returncode == 0
     result = host(args=["800"])
     assert result.returncode == 1 and "needs 800 GB" in result.stdout
+
+
+def test_memory_below_64_gb_warns(host):
+    result = host()
+    assert result.returncode == 0 and "this PC has 30 GiB plus 8 GiB of swap" in result.stdout
+    assert "Android 17 may need" not in host(memory=65000000).stdout
 
 
 def test_unknown_drive_only_warns(host):

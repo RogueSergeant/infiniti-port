@@ -180,3 +180,19 @@ def test_keys_inside_the_project_are_refused(signing, place):
     shutil.move(signing / "keys", signing / place / "keys")
     result = script(signing / "project/scripts/sign.sh", signing / "build", signing / place / "keys", signing / "out", ENGINE="docker")
     assert "Keep the keys outside" in result.stderr
+
+
+@pytest.mark.parametrize("swaps,options,refused", [
+    ("/dev/zram0 partition 1 0 100\n", {}, False), ("", {}, False),
+    ("/dev/zram0 partition 1 0 100\n/swapfile file 1 0 -2\n", {}, True),
+    ("/dev/nvme0n1p4 partition 1 0 -2\n", {"DISK_SWAP_ENCRYPTED": "1"}, False),
+])
+def test_keys_are_not_opened_with_swap_on_the_drive(signing, tmp_path, avbtool, swaps, options, refused):
+    (tmp_path / "swaps").write_text("Filename Type Size Used Priority\n" + swaps)
+    options = {**options, "SWAPS": str(tmp_path / "swaps")}
+    # "false" stands in for the container program, so nothing is really signed.
+    result = script(signing / "project/scripts/sign.sh", signing / "build", signing / "keys", signing / "out", ENGINE="false", **options)
+    assert result.returncode != 0 and ("Swap on the drive" in result.stderr) == refused
+    if refused:
+        assert "Swap on the drive" in script("make_keys.sh", tmp_path / "new", avbtool, **options).stderr
+        assert not (tmp_path / "new").exists()

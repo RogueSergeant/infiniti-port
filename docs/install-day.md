@@ -52,7 +52,11 @@ Unpack `images.zip`. Use the files from the build that passed every check. Charg
 
 1. 📱 Restart to the bootloader (`adb reboot bootloader`). Run `fastboot getvar current-slot` and write down the answer.
 2. 📱 **Prove we can restore first.** Flash the stock `boot`, start OxygenOS, and check that it works. Go no further if this fails.
-3. 📱🧨 **LineageOS test.** Do steps 4 to 8 below with the files from `lineage-signed`, then check calls, Wi-Fi, cameras, fingerprint and charging. **This deletes everything on the phone.** Use only a build that passed `lineage-check`. If you are using the fallback, skip this step.
+3. 📱🧨 **LineageOS test.** Do steps 4 to 8 below with the files from `lineage-signed`, then check calls, Wi-Fi, cameras, fingerprint and charging. Then try Starling and Virgin Money Credit Card, but only on a `user` build. **This deletes everything on the phone.** Use only a build that passed `lineage-check`. If you are using the fallback, skip this step.
+
+   **Proposed plan change, waiting for your approval:** a bank failure here does not mean our build would fail, so write it down and carry on to step 4. The approved plan says to go back to OxygenOS. [lineageos.md](lineageos.md) explains why.
+
+   LineageOS has no Google Play, so how to install the bank apps here still has to be worked out.
 4. 📱 Restart to the bootloader and put our starting files on. After this OxygenOS will probably not start:
 
    ```
@@ -74,7 +78,7 @@ Unpack `images.zip`. Use the files from the build that passed every check. Charg
 5. Ads blocked with the VPN on, and nothing leaking with it off
 6. One of our own updates
 
-**Go back if** either bank fails, emergency calling cannot be confirmed, encryption or charging fails, SELinux would have to be weakened, or the phone keeps restarting.
+These tests are on our own build. **Go back if** either bank fails, emergency calling cannot be confirmed, encryption or charging fails, SELinux would have to be weakened, or the phone keeps restarting.
 
 ## The way back to OxygenOS 17.0.2.301
 

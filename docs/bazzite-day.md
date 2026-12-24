@@ -24,7 +24,27 @@ bash scripts/check_host.sh WORK_DIR
 
 If you will keep both builds, add the larger size: `bash scripts/check_host.sh WORK_DIR 800`.
 
-It briefly creates one temporary folder in `WORK_DIR` and changes nothing else. **Any `FAIL` means stop.** `WARN` is fine for now. The check accepts 32 GB of memory, but LineageOS recommends 64 GB for this version. With 32 GB, builds may be slow or run out of memory.
+It briefly creates one temporary folder in `WORK_DIR` and changes nothing else. **Any `FAIL` means stop.** `WARN` is fine for now. With less than 64 GB of memory you will see one about memory. Read the next part first.
+
+### Is 32 GB of memory enough?
+
+**We do not know. Plan for 64 GB if you can.** The sources disagree:
+
+| Source | What it says |
+|---|---|
+| [GrapheneOS](https://grapheneos.org/build) | 32 GiB or more |
+| [LineageOS](https://wiki.lineageos.org/devices/infiniti/build/) | 64 GB for recent versions. Less memory means a slower build |
+| [Google](https://source.android.com/docs/setup/start/requirements) | At least 64 GB |
+| [Emteria](https://emteria.com/blog/android-17-ram-build-requirement), a company that builds Android | Its Android 17 build ran out of memory at 53.6 GiB, before compiling anything. One report, for a different device |
+
+On a 32 GB PC:
+
+1. **Fewer jobs at once.** `build.sh` does this by itself for the Android stages: about 7 jobs on 32 GB. For fewer, put `BUILD_JOBS=4` in front of the command. It does not limit the kernel stages.
+2. **Extra swap.** Fewer jobs do not help the step Emteria describes, which is one large program. That needs about 64 GB of swap on the SSD, on top of the free space above. It makes the build slower. **This changes the PC, so it needs your approval first.**
+3. **Find out early.** The `emulator` stage starts with that large step. If its log says `Killed`, there was not enough memory.
+4. **Turn the extra swap off before making keys or signing,** because swap can write unlocked keys to the drive. The scripts refuse to run while unencrypted swap on the drive is on. The build stops at `sign`. Turn swap off and run the same command again.
+
+If it still runs out, the choices are more memory or a rented machine. Both cost money, so they are your decision.
 
 ## 2. Create the container
 
@@ -75,7 +95,7 @@ bash scripts/build.sh WORK_DIR ~/infiniti-keys
 
 ## 5. Build LineageOS without its firmware
 
-This separate build is for the hardware test on install day. Do not download LineageOS's official installer instead: [it writes the bootloader](lineageos.md).
+This separate build is for the hardware and bank checks on install day. Do not download LineageOS's official installer instead: [it writes the bootloader](lineageos.md).
 
 ```
 bash scripts/build.sh --lineage --dry-run WORK_DIR ~/infiniti-keys
@@ -85,7 +105,7 @@ bash scripts/build.sh --lineage WORK_DIR ~/infiniti-keys
 | Stage | What it does |
 |---|---|
 | `lineage-sources` | Downloads the exact versions used in LineageOS's 23 December 2026 build |
-| `lineage-system` | Removes the firmware list, keeps verification on, and builds |
+| `lineage-system` | Removes the firmware, keeps verification on, and makes a `user` build ([why](lineageos.md)) |
 | `lineage-sign` | Signs with our keys, without a network |
 | `lineage-check` | Runs the same no-firmware, signature and startup-image checks as our own build |
 
