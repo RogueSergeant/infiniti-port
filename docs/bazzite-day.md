@@ -83,7 +83,7 @@ bash scripts/build.sh WORK_DIR ~/infiniti-keys
 | `kernel-A` | LineageOS's kernel and drivers, unchanged | **The biggest unknown.** We may not be able to rebuild every driver |
 | `kernel-B` | A plus GrapheneOS's app protections | Our changes need work |
 | `kernel-C` | B plus the larger memory layout | Our changes, or a driver that cannot cope |
-| `system` | The full system for the phone | Expect several rounds of fixes here |
+| `system` | Checks that the phone's settings fit GrapheneOS, then builds the full system | Expect several rounds of fixes here |
 | `sign` | Asks for your passphrase and signs without a network | Usually the passphrase |
 | `check` | Every offline check on the signed files | **Do not install** |
 

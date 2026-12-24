@@ -50,6 +50,8 @@ def project(tmp_path):
 [ "$1" != --firmware-only ] || {{ cd "$2/{VENDOR}" && rm -f Android.mk BoardConfigVendor.mk; exit; }}
 mkdir -p "$1/build"
 ''')
+    script("device/lint_overlays.py", f"import os, sys\nopen({str(log)!r}, 'a').write('overlays ' + os.path.basename(sys.argv[1]) + '\\n')\n"
+           f"sys.exit(os.path.exists({str(tmp_path / 'bad-overlay')!r}))\n")
     script("scripts/check_modules.py", f"open({str(log)!r}, 'a').write('modules\\n')\n")
     script("scripts/emulator_test.sh", f"echo emulator >> {log}\n")
     script("scripts/check_keys.sh", f"echo keys >> {log}\n")
@@ -117,16 +119,24 @@ def test_dry_run_lists_every_stage_and_changes_nothing(build):
     assert result.log == [] and not build.work.exists()
 
 
-@pytest.mark.parametrize("name,text", [
-    ("manifest/graphene.env", "GRAPHENE_TAG=latest\n"), ("manifest/infiniti.xml", "<manifest>"), ("kernel/sources.json", "{"),
-    ("kernel/build_full.sh", "if"), ("manifest/verify.py", "def"), ("device/apply.sh", None), ("patches/a.patch", None),
+@pytest.mark.parametrize("name,text,message", [
+    ("manifest/graphene.env", "GRAPHENE_TAG=latest\n", "GRAPHENE_TAG is not set properly"),
+    ("manifest/infiniti.xml", "<manifest>", "manifest/infiniti.xml is broken"),
+    ("manifest/infiniti.xml", "", "manifest/infiniti.xml is broken"),
+    ("kernel/sources.json", "{", "kernel/sources.json is broken"),
+    ("kernel/build_full.sh", "if", "kernel/build_full.sh: line"),
+    ("manifest/verify.py", "def", "manifest/verify.py is broken"),
+    ("device/apply.sh", None, "device/apply.sh is missing"),
+    ("device/lint_overlays.py", None, "device/lint_overlays.py is missing"),
+    ("patches/a.patch", None, "patches is missing"),
 ])
-def test_dry_run_finds_bad_inputs(build, project, name, text):
+def test_dry_run_finds_bad_inputs(build, project, name, text, message):
     if text is None:
         (project / name).unlink()
     else:
         (project / name).write_text(text)
-    assert build("--dry-run").returncode != 0
+    result = build("--dry-run")
+    assert result.returncode != 0 and message in result.stdout + result.stderr
     assert build().log == []
 
 
@@ -149,6 +159,18 @@ def test_stops_at_a_failure_and_resumes_there(build, tmp_path):
     (tmp_path / "fail-B").unlink()
     result = build()
     assert result.returncode == 0 and finished(result) == STAGES[4:]
+
+
+def test_overlays_are_checked_before_the_long_build(build, tmp_path):
+    (tmp_path / "bad-overlay").touch()
+    result = build()
+    assert result.returncode != 0 and finished(result) == STAGES[:6]
+    assert result.log[-2].startswith("apply ") and result.log[-1] == "overlays grapheneos"
+    assert "lunch infiniti-cur-user" not in result.log
+    (tmp_path / "bad-overlay").unlink()
+    result = build()
+    assert finished(result) == STAGES[6:]
+    assert result.log.index("overlays grapheneos") < result.log.index("lunch infiniti-cur-user")
 
 
 def test_failed_android_build_stops(build, tmp_path):
