@@ -1,3 +1,4 @@
+import importlib
 import io
 import json
 import os
@@ -419,6 +420,31 @@ def test_collect_makes_the_agreed_layout(dist):
         "0x00000001\tcore\tvmlinux\tEXPORT_SYMBOL\t", "0x00000abc\tfrom_a\ta\tEXPORT_SYMBOL_GPL\t",
         "0x00000002\tfrom_b\tb\tEXPORT_SYMBOL\t"]
     assert sorted(p.name for p in (out / "modules").iterdir()) == ["a.ko", "b.ko"]
+
+
+DEVICE = pathlib.Path(os.environ.get("DEVICE_DIR", KERNEL.parent / "device"))
+
+
+@pytest.mark.skipif(not (DEVICE / "apply.py").exists(), reason="device/ is on another branch; set DEVICE_DIR")
+def test_device_apply_accepts_the_layout(dist, tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(DEVICE))
+    apply = importlib.import_module("apply")
+    (dist[0] / "c.ko").write_bytes(built_module("from_c", 3))
+    (dist[1] / "modules.load.vendor_dlkm").write_text("c.ko\n")
+    for place in ("vendor_boot", "recovery"):
+        (dist[1] / f"modules.load.{place}").write_text("b.ko\n")
+    result = run_collect(dist)
+    assert result.returncode == 0, result.stderr
+    top = tmp_path / "top"
+    for name in ("uapi/asm-arm64", "android/uapi"):
+        (top / "bionic/libc/kernel" / name).mkdir(parents=True)
+    apply.import_kernel(top, dist[-1])
+    apply.import_headers(top, dist[-1] / "include")
+    kernel = top / apply.KERNEL
+    assert [p.name for p in kernel.glob("*/*.ko")].count("c.ko") == 1 and (kernel / "vendor_dlkm/c.ko").is_file()
+    assert sorted(p.name for p in (kernel / "dtb").iterdir()) == ["a.dtb", "b.dtb"]
+    for name in apply.NEEDED_HEADERS:
+        assert (top / apply.HEADERS / "include" / name).is_file()
 
 
 @pytest.mark.parametrize("breakage", [
