@@ -63,6 +63,7 @@ The build reads LineageOS's load lists in the device tree, not the ones the kern
 | `ntc_switch`, `oplus_fan` | **Heat:** they switch temperature sensors and run a fan. None of the 16 hardware variants in stock's `dtbo` has either |
 | `cpufreq_bouncing` | **Heat:** OnePlus's extra control of how long the processor stays at top speed. The other heat drivers are the same. Watch the temperature under long loads |
 | `mem-offline` | Turns off unused memory to save power |
+| `ipclite_test` | A test we leave out. It is on stock's load list, but stock's blocklist stops it loading. It is also on the kernel folder's list, so a comparison with that list will name it |
 | `oplus_bsp_dfr_pmic_watchdog` and other `oplus_bsp_dfr_*`, `storage_log`, `mtk_wdt` | Crash reports, logs and restarting after a freeze. The phone may need a long press of the power button if it hangs |
 | `oplus_bsp_zram_opt`, `oplus_bsp_mglru_opt`, `oplus_bsp_sched_*`, `oplus_bsp_geas_*`, `iolimit_pid` and similar | Speed tuning for memory, storage and apps |
 | `oplus_network_*`, `oplus_wifi*`, `oplus_connectivity_*` | Network tuning, and satellite messaging |
