@@ -18,6 +18,7 @@ bash scripts/make_keys.sh KEYS_DIR WORK_DIR
 
 - Choose a passphrase of at least 16 characters. Five or six random words is good.
 - The script never overwrites existing keys. It unlocks them only in memory.
+- If any step fails, it says which one and keeps nothing. Run it again. It opens and checks every new key before keeping them.
 - It refuses to make keys if the protection described under "How signing works" is missing.
 
 ## Back them up straight away
@@ -42,8 +43,14 @@ bash scripts/make_keys.sh KEYS_DIR WORK_DIR
 
 1. The update tool signs with the key that is already in memory.
 2. While the keys are unlocked, a guard refuses any `openssl` command that would write a private key anywhere but memory.
-3. At the end, even after a failure, everything the tools left on the drive is searched for our keys. If one is found, signing fails and says **do not use these keys again**. Then delete them and make new ones. If the phone already uses them, that means a wipe.
-4. The container keeps no log and makes no crash dumps. Signing refuses to run while unencrypted swap on the drive is on.
+3. At the end, even after a failure, everything the tools left on the drive is searched for our keys. See the table below.
+4. The container keeps no log. Making, checking and using keys all turn crash dumps off, and refuse to run while unencrypted swap on the drive is on.
+
+| Signing says | What it means | What to do |
+|---|---|---|
+| `Do not use these keys again` | A key was found on the drive | Delete the keys and make new ones. If the phone already uses them, that means a wipe |
+| `The search for leaked keys could not finish` | A file could not be read. **The keys may be fine** | **Keep the keys.** Run signing again: it searches what was left behind first. If it says this twice, stop and ask |
+| `Signing was interrupted` | It was stopped before the search, for example because memory ran out | The same. Do not delete the `.unfinished` folder it names, because the next run searches it |
 
 The search cannot see a file that a tool wrote and deleted without using `openssl`. We read the signing tools' source at this version and found no other place that writes a private key.
 

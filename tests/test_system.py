@@ -262,7 +262,10 @@ def options(release, keys, avbtool, *build):
                              "--module-lists", release / "lists", "--report", release / "report.json")]
 
 
-def check_all(release, keys, avbtool, *build):
+def check_all(release, keys, avbtool, *build, same_build=True):
+    """Most tests change the unpacked files to stand for a bad build, so target_files.zip must hold the same."""
+    if same_build:
+        rf.zip_target(release / "signed", release / "target")
     build = build or ("--kernel", release / "kernel")
     result = subprocess.run([sys.executable, rf.ROOT / "scripts/check_release.py", *options(release, keys, avbtool, *build)],
                             capture_output=True, text=True)
@@ -301,12 +304,14 @@ def test_whole_release_reports_every_kind_of_problem(release, keys, avbtool, tmp
     (release / "target/SYSTEM/xbin").mkdir()
     (release / "target/SYSTEM/xbin/su").write_text("")
     (release / "target/IMAGES/abl.img").write_bytes(b"x")
+    (release / "target/SYSTEM/etc/hosts").unlink()
     rf.make_ota(release / "signed/ota.zip", release / "images", keys, extra_images=["abl"])
     (release / "signed/images.zip").write_bytes(b"x")
     (release / "target/VENDOR_DLKM/lib/modules/modules.load").write_text("")
-    result, report = check_all(release, keys, avbtool)
+    (release / "signed/target_files.zip").write_bytes(b"x")
+    result, report = check_all(release, keys, avbtool, same_build=False)
     assert result.returncode == 1 and not report["passed"]
-    assert all(report["problems"].values()) and len(report["problems"]) == 8
+    assert all(report["problems"].values()) and len(report["problems"]) == 10
 
 
 @pytest.mark.parametrize("parts,kind,text", [
@@ -345,6 +350,107 @@ def test_lineage_release_gets_the_same_checks(release, keys, avbtool, name, data
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
     assert check_all(release, keys, avbtool, "--lineage", "user")[1]["problems"][kind]
+
+
+def test_build_without_the_ad_list(release, keys, avbtool):
+    """The report must say which kind it is, and each kind must be what it claims."""
+    ours = ("--kernel", release / "kernel")
+    assert check_all(release, keys, avbtool)[1]["ad_list"] is True
+    assert "Build: ours, with the ad list" in confirm(release)[1]
+    assert "the ad list is still in" in "".join(check_all(release, keys, avbtool, *ours, "--no-ad-list")[1]["problems"]["ad list"])
+    (release / "target/SYSTEM/etc/hosts").write_text(rf.ORIGINAL_HOSTS)
+    assert "the ad list is missing" in "".join(check_all(release, keys, avbtool)[1]["problems"]["ad list"])
+    result, report = check_all(release, keys, avbtool, *ours, "--no-ad-list")
+    assert result.returncode == 0 and report["passed"] and report["ad_list"] is False
+    assert "Build: ours, without the ad list" in confirm(release)[1]
+
+
+@pytest.mark.parametrize("text", [rf.AD_LIST + "203.0.113.5 bank.example.com\n", rf.AD_LIST.replace("127.0.0.1       localhost\n", ""), "junk\n" * 9000, ""])
+def test_damaged_hosts_file(release, keys, avbtool, text):
+    (release / "target/SYSTEM/etc/hosts").write_text(text)
+    for more in ((), ("--no-ad-list",)):
+        assert check_all(release, keys, avbtool, "--kernel", release / "kernel", *more)[1]["problems"]["ad list"]
+
+
+def test_lineage_never_takes_the_ad_list_option(release, keys, avbtool):
+    args = options(release, keys, avbtool, "--lineage", "user", "--no-ad-list")
+    result = subprocess.run([sys.executable, rf.ROOT / "scripts/check_release.py", *args], capture_output=True, text=True)
+    assert result.returncode == 2 and not (release / "report.json").exists()
+
+
+def damage_zip(release, change):
+    path = release / "signed/target_files.zip"
+    with zipfile.ZipFile(path) as z:
+        files = [(i, z.read(i)) for i in z.infolist()]
+    change(files)
+    with zipfile.ZipFile(path, "w") as z:
+        for info, data in files:
+            z.writestr(info, data)
+
+
+@pytest.mark.parametrize("change,text", [
+    (lambda f: f.pop(), "is not in target_files.zip"), (lambda f: f.append((zipfile.ZipInfo("SYSTEM/xbin/su"), b"x")), "SYSTEM/xbin/su is not in the unpacked files"),
+    (lambda f: f.__setitem__(0, (f[0][0], b"other")), "differs"), (lambda f: f.append(f[0]), "duplicate"),
+])
+def test_unpacked_files_must_come_from_the_signed_zip(release, keys, avbtool, change, text):
+    damage_zip(release, change)
+    assert text in "".join(check_all(release, keys, avbtool, same_build=False)[1]["problems"]["unpacked files"])
+
+
+def test_junk_target_files(release, keys, avbtool):
+    (release / "signed/target_files.zip").write_bytes(b"junk")
+    result, report = check_all(release, keys, avbtool, same_build=False)
+    assert result.returncode == 1 and "cannot be read" in report["problems"]["unpacked files"][0]
+
+
+def test_unpacked_with_the_real_tool(release, keys, avbtool):
+    """Links are stored in the zip as text, and unzip turns them back into links."""
+    (release / "target/SYSTEM/link").symlink_to("build.prop")
+    rf.zip_target(release / "signed", release / "target")
+    shutil.rmtree(release / "target")
+    rf.run("unzip", "-q", release / "signed/target_files.zip", "-d", release / "target")
+    assert (release / "target/SYSTEM/link").is_symlink()
+    assert check_all(release, keys, avbtool, same_build=False)[1]["passed"]
+    (release / "target/SYSTEM/link").unlink()
+    (release / "target/SYSTEM/link").symlink_to("other")
+    assert "differs" in "".join(check_all(release, keys, avbtool, same_build=False)[1]["problems"]["unpacked files"])
+
+
+@pytest.mark.parametrize("line", ["ro.debuggable =1", "ro.debuggable\t=\t1", "  ro.debuggable=1", "ro.debuggable= 1 ", "\x0bro.debuggable=1\r", "ro.debuggable=1\nro.debuggable=0"])
+def test_properties_are_read_as_android_reads_them(release, keys, avbtool, line):
+    path = release / "target/VENDOR/build.prop"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(line)
+    assert "VENDOR/build.prop: ro.debuggable is set to ['1']" in problems(release, keys, avbtool)
+
+
+@pytest.mark.parametrize("text,wanted", [("# ro.debuggable=1\n  # ro.debuggable=1\n", None), ("import /vendor/other.txt\n", "loads another file"),
+                                         ("ro.x=1\0\nro.debuggable=1\n", "unreadable character")])
+def test_odd_property_files(release, keys, avbtool, text, wanted):
+    path = release / "target/VENDOR/build.prop"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(text)
+    found = problems(release, keys, avbtool)
+    assert wanted in found if wanted else "VENDOR/build.prop" not in found
+
+
+@pytest.mark.parametrize("text", ["(type a) (typepermissive init)", "(typepermissive shell)(typepermissive init)", "( typepermissive\n init )", "(typepermissive init) ; note"])
+def test_permissive_anywhere_on_a_line(release, keys, avbtool, text):
+    (release / "target/VENDOR/etc/selinux/extra.cil").write_text(text)
+    assert "init is permissive" in problems(release, keys, avbtool)
+
+
+def test_permissive_in_a_comment_is_fine(release, keys, avbtool):
+    (release / "target/VENDOR/etc/selinux/extra.cil").write_text("; (typepermissive init)\n")
+    assert "is permissive" not in problems(release, keys, avbtool)
+
+
+@pytest.mark.parametrize("command", ['setprop ro.adb.secure "0"', "setprop service.adb.root '1'"])
+def test_quoted_startup_commands(release, keys, avbtool, command):
+    path = release / "target/VENDOR/etc/init/x.rc"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(f"on boot\n    {command}\n")
+    assert "x.rc: weakens the phone" in problems(release, keys, avbtool)
 
 
 def change_images_zip(release, change):

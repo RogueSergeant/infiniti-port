@@ -9,7 +9,8 @@
 | `check_boot.py` | The kernel inside `boot`, and any in `recovery`, is exactly the one from stage C. No start option turns SELinux off |
 | `check_system.py` | A `user` build, in the system and in recovery. SELinux enforcing, in the readable and the compiled policy. No root or debugging tools, and no public test keys on apps, modules or the code inside modules |
 | `check_ota.py` | The update is signed by us, its hashes match the checked images, it contains only the 16 expected partitions with no firmware, and it requires the anti-rollback check, which SELinux allows to read both slots |
-| `check_images.py` | `images.zip`, which install day flashes from, holds exactly the checked images and nothing else |
+| `check_release.py` | Runs all of these. For our build, the ad list is there, or is left out if you asked for that. The report records which |
+| `check_images.py` | `images.zip`, which install day flashes from, holds exactly the checked images and nothing else. The unpacked files that the other checks read are exactly those in `target_files.zip` |
 
 The report records the SHA-256 of `ota.zip`, `images.zip` and `target_files.zip`. `check_report.py` confirms that a report passed and belongs to the files you have. Signing deletes the old report first.
 

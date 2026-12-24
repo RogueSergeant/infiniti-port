@@ -3,12 +3,14 @@
 # Usage: check_keys.sh KEYS_DIR
 set -euo pipefail
 
+source "$(dirname "$0")/check_swap.sh"
 cd "${1:?Usage: check_keys.sh KEYS_DIR}"
 names=(bluetooth gmscompat_lib media networkstack nfc platform releasekey sdk_sandbox shared)
 fail() { echo "$*" >&2; exit 1; }
 
 [[ -n ${KEY_PASSPHRASE:-} ]] || { read -rsp "Key passphrase: " KEY_PASSPHRASE; echo; }
 export KEY_PASSPHRASE
+exec < /dev/null # see make_keys.sh
 while read -r sum file; do
   file=${file#\*}
   [[ -f $file && $(openssl dgst -sha256 -r "$file" | cut -d' ' -f1) == "$sum" ]] || fail "$file is missing or damaged"

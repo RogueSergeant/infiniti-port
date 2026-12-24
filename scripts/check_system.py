@@ -21,8 +21,8 @@ ROOT_FILES = re.compile(r"(^|/)(su|ksud|magisk\w*|supersu|daemonsu|libmagisk\w*\
 ROOT_CONFIG = re.compile(rb"^CONFIG_(KSU|KPM|APATCH)\w*=(y|m)$", re.M)
 ROOT_MARKS = (b"KernelSU", b"kernelsu", b"susfs", b"topjohnwu")
 DEBUG_FILES = {"adb_keys", "force_debuggable", "adb_debug.prop"}
-WEAKENS = re.compile(r"^[^#\n]*?(setenforce\s+0|/sys/fs/selinux/enforce\s+0|echo\s+0\s*>+\s*/sys/fs/selinux/enforce|setprop\s+(ro\.debuggable\s+1|"
-                     r"ro\.adb\.secure\s+0|ro\.secure\s+0|service\.adb\.root\s+1)|seclabel\s+u:r:su:s0).*$", re.M)
+WEAKENS = re.compile(r"^[^#\n]*?(setenforce\s+0|/sys/fs/selinux/enforce\s+0|echo\s+0\s*>+\s*/sys/fs/selinux/enforce|setprop\s+(ro\.debuggable\s+[\"']?1|"
+                     r"ro\.adb\.secure\s+[\"']?0|ro\.secure\s+[\"']?0|service\.adb\.root\s+[\"']?1)|seclabel\s+u:r:su:s0).*$", re.M)
 # Test-only domains that LineageOS leaves unprotected in userdebug builds. Never accepted in a user build.
 USERDEBUG_PERMISSIVE = {"su", "recovery", "backuptool", "qti-testscripts", "vendor-qti-testscripts", "vendor_pdt_app", "vendor_cta_app",
                         "vendor_logkit_app", "aoncameraservice_app", "vendor_hal_debugutils_default"}
@@ -30,9 +30,25 @@ SIGNING_BLOCK = b"APK Sig Block 42"
 SCHEMES = {0x7109871A: "v2", 0xF05368C0: "v3", 0x1B93AD61: "v3.1"}
 
 
+SPACE = " \t\n\v\f\r"
+
+
 def read_props(path):
-    return dict(line.strip().split("=", 1) for line in path.read_text(errors="replace").splitlines()
-                if "=" in line and not line.startswith("#"))
+    """[(name, value)] as Android's init reads them: spaces around either do not count."""
+    lines = [line.strip(SPACE) for line in path.read_bytes().decode("latin-1").split("\n")]
+    pairs = [line.split("=", 1) for line in lines if "=" in line and line[0] != "#" and not line.startswith("import ")]
+    return [(name.rstrip(SPACE), value.lstrip(SPACE)) for name, value in pairs]
+
+
+def odd_props(path):
+    """Things that could hide a setting from this check."""
+    data = path.read_bytes()
+    problems = ["has an unreadable character"] if b"\0" in data else []
+    for line in data.decode("latin-1").split("\n"):
+        words = line.split()
+        if words[:1] == ["import"] and words[1:] and not words[1].endswith(".prop"):
+            problems.append(f"loads another file, {words[1]}")
+    return problems
 
 
 def prop_files(top):
@@ -48,14 +64,15 @@ def check_build(top, kind="user"):
     for path in prop_files(top):
         name = path.relative_to(top)
         props = read_props(path)
-        for prop, value in props.items():
+        problems += [f"{name}: {x}" for x in odd_props(path)]
+        for prop, value in props:
             need = wanted.get(re.sub(r"^ro\.\w+\.build\.(type|tags)$", r"ro.build.\1", prop))
             if need and value != need:
                 problems.append(f"{name}: {prop} is set to {[value]}, must be {need}")
             if prop in ("persist.sys.usb.config", "sys.usb.config") and "adb" in value.split(","):
                 problems.append(f"{name}: USB debugging is on from the start")
         seen.setdefault("RECOVERY" if name.parts[0] == "RECOVERY" else "system", {}).update(props)
-    main = read_props(top / "SYSTEM/build.prop")
+    main = dict(read_props(top / "SYSTEM/build.prop"))
     for prop in ("ro.build.type", "ro.build.tags"):
         if main.get(prop) != wanted[prop]:
             problems.append(f"{prop} is {main.get(prop)}, must be {wanted[prop]}")
@@ -140,7 +157,7 @@ def check_selinux(top, kind="user"):
     for path in policies:
         if path.name == "userdebug_plat_sepolicy.cil":
             problems.append(f"{path.relative_to(top)}: debug policy present")
-        for name in re.findall(r"^\s*\(typepermissive (\S+?)\)", path.read_text(), re.M):
+        for name in re.findall(r"\(\s*typepermissive\s+([^\s()]+)", re.sub(r";.*", "", path.read_text())):
             if kind == "user" or name not in USERDEBUG_PERMISSIVE:
                 problems.append(f"{path.relative_to(top)}: {name} is permissive")
     for path in [*top.glob("*/cmdline"), *top.glob("*/vendor_cmdline"), *top.glob("*/vendor_bootconfig"), top / "META/misc_info.txt"]:

@@ -1,26 +1,30 @@
 #!/usr/bin/env bash
 # Build everything in order, inside the container. Stops at the first failure. Run it again to continue.
-# Usage: build.sh [--lineage] [--dry-run] [--until STAGE] WORK_DIR KEYS_DIR
+# Usage: build.sh [--lineage | --no-ad-list] [--dry-run] [--until STAGE] WORK_DIR KEYS_DIR
 # Stages: sources verify emulator kernel-A kernel-B kernel-C system sign check
 # --lineage builds LineageOS without its firmware instead. Stages: lineage-sources lineage-system lineage-sign lineage-check
+# --no-ad-list builds ours without the ad list, to test whether the list is what stops an app.
 # A finished stage is skipped, unless its inputs or an earlier stage it uses have changed.
 set -euo pipefail
 
 stages=(sources verify emulator kernel-A kernel-B kernel-C system sign check)
-usage="Usage: build.sh [--lineage] [--dry-run] [--until STAGE] WORK_DIR KEYS_DIR"
+usage="Usage: build.sh [--lineage | --no-ad-list] [--dry-run] [--until STAGE] WORK_DIR KEYS_DIR"
 fail() { echo "$*" >&2; exit 1; }
 original=("$@")
 dry=
 until=
 lineage=
+no_ads=
 while [[ ${1:-} == --* ]]; do
   case $1 in
     --lineage) lineage=1; shift ;;
+    --no-ad-list) no_ads=1; shift ;;
     --dry-run) dry=1; shift ;;
     --until) until=${2:?$usage}; shift 2 ;;
     *) fail "$usage" ;;
   esac
 done
+[[ -z $lineage || -z $no_ads ]] || fail "--no-ad-list is only for our own build"
 [[ -z $lineage ]] || stages=(lineage-sources lineage-system lineage-sign lineage-check)
 until=${until:-${stages[${#stages[@]}-1]}}
 [[ " ${stages[*]} " == *" $until "* ]] || fail "Unknown stage: $until"
@@ -71,6 +75,7 @@ fingerprint() {
   {
     (cd "$repo" && find "${files[@]}" -type f -not -name '*.pyc' -print0 | LC_ALL=C sort -z | xargs -0 openssl dgst -sha256 -r)
     [[ $1 != lineage-system && $1 != lineage-check ]] || echo "$variant"
+    [[ -z $no_ads || ( $1 != system && $1 != check ) ]] || echo "no ad list"
     for need in $(needs "$1"); do cat "$work/state/$need" 2>/dev/null || echo "$need not done"; done
   } | openssl dgst -sha256 -r | cut -d' ' -f1
 }
@@ -185,10 +190,22 @@ run_kernel() {
   python3 "$repo/scripts/check_modules.py" "$work/kernel-$1"
 }
 
+# The list is GrapheneOS's hosts file with names added. apply.sh refuses files it did not write, so keep its version to put back.
+remove_ad_list() {
+  mv "$src/system/core/rootdir/etc/hosts" "$work/hosts-with-ad-list"
+  git -C "$src/system/core" checkout -q -- rootdir/etc/hosts
+}
+
+restore_ad_list() {
+  [[ ! -e $work/hosts-with-ad-list ]] || mv "$work/hosts-with-ad-list" "$src/system/core/rootdir/etc/hosts"
+}
+
 run_system() {
+  restore_ad_list
   bash "$repo/device/apply.sh" "$src" "$work/kernel-C"
   python3 "$repo/device/lint_overlays.py" "$src"
   python3 "$repo/device/lint_modules.py" "$src"
+  [[ -z $no_ads ]] || remove_ad_list
   package infiniti infiniti-cur-user "$work/unsigned"
 }
 
@@ -239,6 +256,7 @@ run_lineage-sign() { sign_files lineage-unsigned lineage-signed lineage-report.j
 sign_files() {
   # The old report is about older files, so it must not outlive them, even if signing fails.
   rm -f "$work/$3"
+  source "$repo/scripts/check_swap.sh"
   [[ -n ${KEY_PASSPHRASE:-} ]] || { read -rsp "Key passphrase: " KEY_PASSPHRASE; echo; export KEY_PASSPHRASE; }
   bash "$repo/scripts/check_keys.sh" "$keys"
   set_aside "$work/$2"
@@ -251,7 +269,7 @@ run_check() {
   rm -f "$work/report.json"
   unzip -q "$work/signed/target_files.zip" -d "$work/unpacked"
   python3 "$repo/scripts/check_release.py" "$work/unpacked" "$work/signed" --keys "$keys" \
-    --avbtool "$src/external/avb/avbtool.py" --kernel "$work/kernel-C" --module-lists "$src/$common" --report "$work/report.json"
+    --avbtool "$src/external/avb/avbtool.py" --kernel "$work/kernel-C" --module-lists "$src/$common" --report "$work/report.json" ${no_ads:+--no-ad-list}
 }
 
 run_lineage-check() {

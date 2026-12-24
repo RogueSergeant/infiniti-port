@@ -1,7 +1,10 @@
 import os
+import resource
 import shutil
+import socket
 import subprocess
 import tempfile
+import time
 import zipfile
 
 import pytest
@@ -22,8 +25,12 @@ name="com.oplus.apex" public_key="PRESIGNED" private_key="PRESIGNED" container_c
 '''
 
 
+def allow_dumps():
+    resource.setrlimit(resource.RLIMIT_CORE, (resource.getrlimit(resource.RLIMIT_CORE)[1],) * 2)
+
+
 def script(name, *args, passphrase=rf.PASSPHRASE, **env):
-    return subprocess.run(["bash", rf.ROOT / "scripts" / name, *args], capture_output=True, text=True, timeout=300,
+    return subprocess.run(["bash", rf.ROOT / "scripts" / name, *args], capture_output=True, text=True, timeout=300, preexec_fn=allow_dumps,
                           env={**os.environ, "KEY_PASSPHRASE": passphrase, **env})
 
 
@@ -382,3 +389,147 @@ def test_keys_are_not_opened_with_swap_on_the_drive(signing, tmp_path, work, swa
     if refused:
         assert "Swap on the drive" in script("make_keys.sh", tmp_path / "new", work, **options).stderr
         assert not (tmp_path / "new").exists()
+
+
+def fake(folder, name, text):
+    folder.mkdir(exist_ok=True)
+    (folder / name).write_text(text)
+    (folder / name).chmod(0o755)
+    return {"PATH": f"{folder}:{os.environ['PATH']}"}
+
+
+@pytest.mark.parametrize("command,why", [("chmod 000 /work/x", "x"), ("mkdir /work/d && touch /work/d/a && chmod 000 /work/d", "d"),
+                                         ("", "bad.zip")])
+def test_a_search_that_cannot_finish_is_not_called_a_leak(signing, image, command, why):
+    if why == "bad.zip":
+        command = """python3 - <<'X'
+import zipfile
+with zipfile.ZipFile('/work/bad.zip', 'w') as z: z.writestr('a', 'content')
+data = open('/work/bad.zip', 'rb').read().replace(b'content', b'CONTENT', 1)
+open('/work/bad.zip', 'wb').write(data)
+X"""
+    make_tools(signing, {**TOOLS, "img_from_target_files": f'#!/bin/bash\ntouch /work/x\n{command}\ncp "$1" "$2"\n'})
+    result = sign(signing, image)
+    assert result.returncode != 0 and not (signing / "work/out").exists()
+    assert "could not finish" in result.stderr and "keys may be fine" in result.stderr and "Do not use these keys again" not in result.stderr
+    # What it left behind is kept, so that the next run can search it.
+    kept = [p for p in (signing / "work").iterdir() if ".unfinished." in p.name]
+    assert len(kept) == 1
+    subprocess.run(["chmod", "-R", "u+rwX", kept[0]])
+
+
+def test_a_found_key_counts_even_if_the_search_cannot_finish(signing, image):
+    make_tools(signing, {**TOOLS, "img_from_target_files": "#!/bin/bash\ntouch /work/a; chmod 000 /work/a\ncp /dev/shm/keys/nfc.pk8 /work/b\n"})
+    result = sign(signing, image)
+    assert "Do not use these keys again" in result.stderr and "keys may be fine" not in result.stderr
+
+
+def test_find_keys_exit_codes(keys, tmp_path):
+    folder, place = tmp_path / "unlocked", tmp_path / "place"
+    folder.mkdir()
+    place.mkdir()
+    shutil.copy(keys / "avb.pem", folder)
+
+    def code():
+        return subprocess.run(["python3", rf.ROOT / "scripts/find_keys.py", folder, place], capture_output=True).returncode
+    assert code() == 0
+    shutil.copy(keys / "avb.pem", place)
+    assert code() == 10
+    (folder / "avb.pem").write_text("junk")
+    assert code() not in (0, 10)
+    assert subprocess.run(["python3", rf.ROOT / "scripts/find_keys.py", folder, place / "none"], capture_output=True).returncode not in (0, 10)
+
+
+def kill_signing(signing, image, leak):
+    """Stop the container the hard way, as running out of memory would."""
+    make_tools(signing, {**TOOLS, "sign_target_files_apks": f"#!/bin/bash\n{leak}\ntouch /work/ready\nsleep 60\n"})
+    env = fake(signing / "bin", "engine", f'#!/bin/bash\nshift\nexec docker run --cidfile {signing}/cid "$@"\n')
+    process = subprocess.Popen(["bash", signing / "project/scripts/sign.sh", signing / "work/build", signing / "keys", signing / "work/out"],
+                               env={**os.environ, **env, "ENGINE": "engine", "IMAGE": image, "KEY_PASSPHRASE": rf.PASSPHRASE}, stderr=subprocess.PIPE, text=True)
+    for _ in range(300):
+        if list((signing / "work").glob("out.unfinished.*/work/ready")):
+            break
+        time.sleep(0.1)
+    rf.run("docker", "kill", (signing / "cid").read_text().strip())
+    errors = process.communicate(timeout=60)[1]
+    assert process.returncode != 0 and "interrupted" in errors
+    make_tools(signing, TOOLS)
+
+
+def test_killed_signing_is_searched_by_the_next_run(signing, image):
+    kill_signing(signing, image, "true")
+    result = sign(signing, image)
+    assert result.returncode == 0 and "last signing was interrupted" in result.stderr
+    assert left(signing) == ["build", "out"]
+
+
+def test_key_left_by_a_killed_signing_is_found(signing, image):
+    kill_signing(signing, image, "cp /dev/shm/keys/platform.pk8 /work/key-1")
+    result = sign(signing, image)
+    assert result.returncode != 0 and "last signing was interrupted" in result.stderr
+    assert "contains the unlocked key platform.pk8" in result.stderr and "Do not use these keys again" in result.stderr
+    assert left(signing) == ["build"]
+
+
+def test_leftovers_survive_a_wrong_passphrase(signing, image):
+    kill_signing(signing, image, "true")
+    assert "Wrong passphrase" in sign(signing, image, passphrase="not the right passphrase").stderr
+    assert any(".unfinished." in name for name in left(signing))
+
+
+@pytest.mark.parametrize("command", ["check_keys.sh", "make_keys.sh"])
+def test_swap_is_checked_and_dumps_are_off_before_keys_are_unlocked(copy, tmp_path, work, command):
+    args = [copy] if command == "check_keys.sh" else [tmp_path / "new", work]
+    real = shutil.which("openssl")
+    env = fake(tmp_path / "bin", "openssl", f'#!/bin/bash\necho "dumps $(ulimit -c) $(ulimit -H -c)" >> {tmp_path}/calls\nexec {real} "$@"\n')
+    (tmp_path / "swaps").write_text("Filename Type\n/swapfile file\n")
+    result = script(command, *args, SWAPS=str(tmp_path / "swaps"), **env)
+    assert result.returncode != 0 and "Swap on the drive" in result.stderr and not (tmp_path / "calls").exists()
+    assert script(command, *args, **env).returncode == 0
+    assert set((tmp_path / "calls").read_text().splitlines()) == {"dumps 0 0"}
+
+
+@pytest.mark.parametrize("step,number,name", [("genrsa", 1, "bluetooth"), ("pkcs8 ", 3, "media"), ("req ", 2, "gmscompat_lib"), ("genrsa", 10, "avb"), ("pkey ", 1, "avb")])
+def test_a_failed_step_stops_key_creation_clearly(tmp_path, work, step, number, name):
+    real = shutil.which("openssl")
+    env = fake(tmp_path / "bin", "openssl", f"""#!/bin/bash
+if [[ "$* " == {step.strip()}\\ * ]]; then
+  echo x >> {tmp_path}/count
+  [[ $(wc -l < {tmp_path}/count) -ne {number} ]] || {{ echo "made-up openssl error" >&2; exit 1; }}
+fi
+exec {real} "$@"
+""")
+    result = script("make_keys.sh", tmp_path / "new", work, **env)
+    assert result.returncode != 0
+    assert f"Making the {name} key failed" in result.stderr and "No keys were kept" in result.stderr and "made-up openssl error" in result.stderr
+    assert not [p for p in tmp_path.iterdir() if p.name.startswith("new")]
+
+
+def test_keys_are_proven_before_they_are_kept(tmp_path, work):
+    """A step can report success and still write rubbish."""
+    real = shutil.which("openssl")
+    env = fake(tmp_path / "bin", "openssl", f"""#!/bin/bash
+[[ "$1 $*" != req*nfc* ]] || {{ {real} req -new -x509 -newkey rsa:2048 -nodes -keyout /dev/null -subj /CN=x -out "${{@: -1}}" 2>/dev/null; exit; }}
+exec {real} "$@"
+""")
+    result = script("make_keys.sh", tmp_path / "new", work, **env)
+    assert result.returncode != 0 and "nfc does not match its certificate" in result.stderr and "No keys were kept" in result.stderr
+    assert not (tmp_path / "new").exists()
+
+
+def test_keys_work_without_a_keyboard(tmp_path, work):
+    """OpenSSL 4.1.1 looks at the keyboard input even when it has the passphrase, and fails if that is a socket."""
+    ours, theirs = socket.socketpair()
+    with ours, theirs:
+        for command, *args in (["make_keys.sh", tmp_path / "new", work], ["check_keys.sh", tmp_path / "new"]):
+            result = subprocess.run(["bash", rf.ROOT / "scripts" / command, *args], stdin=theirs, capture_output=True, text=True, timeout=300,
+                                    env={**os.environ, "KEY_PASSPHRASE": rf.PASSPHRASE}, start_new_session=True)
+            assert result.returncode == 0, result.stderr
+
+
+def test_a_typed_passphrase_still_works(tmp_path, work):
+    typed = f"{rf.PASSPHRASE}\n" * 2
+    env = {k: v for k, v in os.environ.items() if k != "KEY_PASSPHRASE"}
+    for command, *args in (["make_keys.sh", tmp_path / "new", work], ["check_keys.sh", tmp_path / "new"]):
+        result = subprocess.run(["bash", rf.ROOT / "scripts" / command, *args], input=typed, capture_output=True, text=True, timeout=300, env=env)
+        assert result.returncode == 0, result.stderr

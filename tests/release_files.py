@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import json
+import os
 import pathlib
 import shutil
 import struct
@@ -305,6 +306,10 @@ ROLLBACK_RULES = ("(allow postinstall_202604 block_device_202604 (dir (search)))
                   "(allow postinstall_202604 vendor_custom_ab_block_device (blk_file (ioctl read getattr lock open)))\n")
 
 
+ORIGINAL_HOSTS = "127.0.0.1       localhost\n::1             ip6-localhost\n"
+AD_LIST = ORIGINAL_HOSTS + "\n# Blocklist\n" + "".join(f"0.0.0.0 ad{i}.example.com\n:: ad{i}.example.com\n" for i in range(5000))
+
+
 def make_target_files(top, keys, images, kernel, avbtool):
     def write(name, text):
         (top / name).parent.mkdir(parents=True, exist_ok=True)
@@ -325,6 +330,7 @@ def make_target_files(top, keys, images, kernel, avbtool):
     (top / "ODM/etc/selinux/precompiled_sepolicy").write_bytes(make_policy(["init", "vendor_modem"]))
     (top / "RECOVERY/RAMDISK/sepolicy").write_bytes(make_policy(["init"]))
     write("ODM/bin/xbl_config_arb_check", "program")
+    write("SYSTEM/etc/hosts", AD_LIST)
     write("OTA/android-info.txt", "require board=canoe\n")
     write("META/fastboot-info.txt", "version 1\n")
     write("VENDOR_BOOT/vendor_bootconfig", "androidboot.hardware=qcom\n")
@@ -376,9 +382,17 @@ def make_signed(folder, target, images, keys):
             z.write(path, path.name)
         z.write(target / "OTA/android-info.txt", "android-info.txt")
         z.write(target / "META/fastboot-info.txt", "fastboot-info.txt")
-    with zipfile.ZipFile(folder / "target_files.zip", "w") as z:
-        z.write(target / "SYSTEM/build.prop", "SYSTEM/build.prop")
+    zip_target(folder, target)
     return folder
+
+
+def zip_target(folder, target):
+    with zipfile.ZipFile(folder / "target_files.zip", "w") as z:
+        for path in sorted(p for p in target.rglob("*") if p.is_file() or p.is_symlink()):
+            info = zipfile.ZipInfo(str(path.relative_to(target)))
+            info.create_system = 3
+            info.external_attr = path.lstat().st_mode << 16
+            z.writestr(info, os.readlink(path) if path.is_symlink() else path.read_bytes())
 
 
 def make_lineage_lists(folder, kernel):

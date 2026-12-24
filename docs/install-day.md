@@ -34,22 +34,28 @@ Without this trial, the first real test of our kernel is starting recovery in st
 
 ## Before the day
 
-1. 📱 **Bank test.** Put the stock kernel back, confirm root is gone, and use Starling and Virgin Money Credit Card, ideally for two weeks. If either fails, stop. This should not wipe anything.
-2. 📱 **Full backup**, with a test restore. Check Ente, WhatsApp, Signal and Proton Authenticator from another device.
+The order matters: steps 3 to 5 need root, and the bank test removes it.
+
+1. 📱 **Full backup**, with a test restore. Check Ente, WhatsApp, Signal and Proton Authenticator from another device.
+2. 📱 **Turn off automatic system updates** in OxygenOS, and leave them off until install day.
 3. 📱 Save `persist`, `modemst1`, `modemst2`, `fsg` and `fsc`, encrypted. They are unique to this phone. This only reads them.
-4. 📱 **Required: the slot check.** Run the [phone check](phone-check.md) while OxygenOS still works. It must say `Slot check passed`. **If it fails, or cannot read either slot, do not start.**
+4. 📱 **Required: the slot check.** Run the [phone check](phone-check.md) while OxygenOS is still rooted. It must say `Slot check passed`. **If it fails, or cannot read either slot, do not start.**
 
    Why: our package checks for older firmware in the other slot while it installs, and stops if it finds any. On the first install, that stop comes after OxygenOS's starting partitions have been replaced, so OxygenOS probably won't start.
-5. Have a spare phone for calls and login codes, and ask your network how to move the eSIM.
-6. 📱 Remove your Google account, so the phone does not ask for it after the wipe.
-7. Copy `payload.bin`, the stock images and our signed files to Bazzite. Then check the way back is complete:
+
+   **The result goes out of date** if OxygenOS updates or is reinstalled. Then run the check again.
+5. 📱 **Only if slot B needs repair:** follow [slots.md](slots.md). The repair removes root, so the repeat check needs root put back. **The repair and putting root back each need your separate approval.**
+6. 📱 **Bank test.** Put the stock kernel back, confirm root is gone, and use Starling and Virgin Money Credit Card, ideally for two weeks. If either fails, stop. This should not wipe anything.
+7. **eSIM will not work on our system.** You need a physical SIM. If your number is on an eSIM, ask your network to move it, then turn eSIM off in OxygenOS before installing. Have a spare phone for calls and login codes.
+8. 📱 Remove your Google account, so the phone does not ask for it after the wipe.
+9. Copy `payload.bin`, the stock images and our signed files to Bazzite. Then check the way back is complete:
 
    ```
    python3 scripts/check_ota.py --stock payload.bin images
    ```
 
    It must say that all images match. On the Mac's copy it does.
-8. Use Bazzite and a cable for everything below. Large transfers from the Mac failed in July.
+10. Use Bazzite and a cable for everything below. Large transfers from the Mac failed in July.
 
 ## Install
 
@@ -59,7 +65,7 @@ Charge the phone above 60%. Unpack `images.zip` into a new, empty folder called 
 python3 scripts/check_report.py report.json signed images
 ```
 
-It must say `Every check passed` and `Build: ours`. For the LineageOS test, use `lineage-report.json`, `lineage-signed` and its own unpacked images, and look for `Build: LineageOS user`. **If it says `Do not install`, stop.**
+It must say `Every check passed` and `Build: ours, with the ad list`. For the LineageOS test, use `lineage-report.json`, `lineage-signed` and its own unpacked images, and look for `Build: LineageOS user`. **If it says `Do not install`, stop.**
 
 1. 📱 Restart to the bootloader (`adb reboot bootloader`). Run `fastboot getvar current-slot` and write down the answer.
 2. 📱 **Prove we can restore first.** Flash the stock `boot`, start OxygenOS, and check that it works. Go no further if this fails.
@@ -91,7 +97,7 @@ In recovery, use **View recovery logs**. For later updates, use `logcat -s updat
 | `arb_current: X, arb_target: Y, target_slot: Z`, then `anti-rollback check passed` | It worked. Slot 0 is A, 1 is B |
 | `update stopped: the firmware in the target slot is older than the current one` | **Do not force it.** That slot needs matching firmware first |
 | `update stopped: cannot open or read` ... `Permission denied` | Our SELinux rule is not working |
-| Any other `update stopped:` | That slot's `xbl_config` could not be read or understood |
+| Any other `update stopped:` | The `xbl_config` named in the line could not be read or understood. It can be in either slot |
 | None of these | The check did not run. **Do not restart into the update** |
 
 A stopped update shows as error 5 (`kPostinstallRunnerError`). This comes from the source code and has not been seen on a phone.
@@ -101,11 +107,11 @@ A stopped update shows as error 5 (`kPostinstallRunnerError`). This comes from t
 1. Starling and Virgin Money Credit Card
 2. Calls both ways, texts, 4G and 5G. **Do not call 999 to test.** Ask your network how to confirm emergency calling
 3. Lock screen and restart, charging, and heat
-4. Wi-Fi, Bluetooth, cameras, fingerprint, eSIM, NFC and GPS
+4. Wi-Fi, Bluetooth, cameras, fingerprint, NFC and GPS
 5. Ads blocked with the VPN on, and nothing leaking with it off
 6. One of our own updates
 
-**If a bank app fails, try it again without the ad list before deciding anything.** The list blocks some services that apps can use for fraud checks and messages, such as Braze and possibly Sift and Forter. The list is built into the system, so the surest way is an update of ours built without it, which does not wipe the phone. `build.sh` has no switch for that yet, so prepare it before the day. If the app works without the list, the list is the problem, not the build.
+**If a bank app fails, try it again without the ad list before deciding anything.** The list allows the fraud-check services we know of, such as Sift and Forter, but blocks marketing and message services such as Braze. The list is built into the system, so this needs an update of ours [built without it](bazzite-day.md#build-without-the-ad-list). It installs over the first one and does not wipe the phone. If the app then works, "Blocklist and bank apps" in [device/NOTES.md](../device/NOTES.md) lists which names to allow, in order. If the app works without the list, the list is the problem, not the build.
 
 These tests are on our own build. **Go back if** either bank still fails without the ad list, emergency calling cannot be confirmed, encryption or charging fails, SELinux would have to be weakened, or the phone keeps restarting.
 
