@@ -91,3 +91,15 @@ def test_images_differ(make, keys, good, tmp_path):
 def test_not_an_update(problems, tmp_path):
     (tmp_path / "x.zip").write_bytes(b"nothing useful here")
     assert "unreadable package" in problems(tmp_path / "x.zip")
+
+
+def test_saved_oxygenos_images(make, good, tmp_path):
+    with rf.zipfile.ZipFile(make(extra_images=[])) as z:
+        z.extract("payload.bin", tmp_path)
+    images = rf.shutil.copytree(good / "images", tmp_path / "images")
+    command = [rf.sys.executable, rf.ROOT / "scripts/check_ota.py", "--stock", tmp_path / "payload.bin", images]
+    assert b"All 16 OxygenOS images match" in rf.run(*command)
+    (images / "boot.img").write_bytes(b"other")
+    (images / "odm.img").unlink()
+    result = rf.subprocess.run(command, capture_output=True, text=True)
+    assert result.returncode and "boot: update differs" in result.stderr and "odm: no matching image" in result.stderr

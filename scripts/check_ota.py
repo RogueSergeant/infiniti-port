@@ -1,6 +1,7 @@
 """Check the update package: signatures, hashes, partition list and that it matches the checked images.
 
 check_ota.py OTA.zip IMAGES_DIR RELEASEKEY.x509.pem
+check_ota.py --stock payload.bin IMAGES_DIR      check saved OxygenOS images against OnePlus's update file
 """
 import base64
 import hashlib
@@ -162,7 +163,17 @@ def read_payload(stream, props, cert):
     return info, problems
 
 
-def check_partitions(manifest, images=None):
+def image_problems(part, images):
+    name, new = part[1][0].decode(), fields(part[7][0])
+    path = pathlib.Path(images) / f"{name}.img"
+    if not path.is_file():
+        return [f"{name}: no matching image"]
+    if sparse.raw_size(path) != new[1][0] or sparse.raw_sha256(path) != new[2][0]:
+        return [f"{name}: update differs from the checked image"]
+    return []
+
+
+def check_partitions(manifest, images):
     problems, names = [], []
     for item in manifest.get(13, []):
         part = fields(item)
@@ -170,13 +181,7 @@ def check_partitions(manifest, images=None):
         names.append(name)
         if 6 in part:
             problems.append(f"{name}: is an incremental update")
-        new = fields(part[7][0])
-        if images is not None:
-            path = pathlib.Path(images) / f"{name}.img"
-            if not path.is_file():
-                problems.append(f"{name}: no matching image")
-            elif sparse.raw_size(path) != new[1][0] or sparse.raw_sha256(path) != new[2][0]:
-                problems.append(f"{name}: update differs from the checked image")
+        problems += image_problems(part, images)
     extra = sorted(set(names) - set(BASELINE["our_partitions"]))
     missing = sorted(set(BASELINE["our_partitions"]) - set(names))
     if extra:
@@ -190,6 +195,14 @@ def check_partitions(manifest, images=None):
         if size > BASELINE["super_group_size"]:
             problems.append(f"partition group of {size} bytes is larger than stock")
     return problems
+
+
+def check_stock(payload, images):
+    """Every image in OnePlus's update file must be saved and unchanged, so we can go back."""
+    with open(payload, "rb") as f:
+        size = struct.unpack(">4sQQI", f.read(24))[2]
+        manifest = fields(f.read(size))
+    return [p for item in manifest[13] for p in image_problems(fields(item), images)], len(manifest[13])
 
 
 def check(package, images, cert):
@@ -207,6 +220,11 @@ def check(package, images, cert):
 
 
 if __name__ == "__main__":
+    if sys.argv[1] == "--stock":
+        found, count = check_stock(*sys.argv[2:4])
+        if found:
+            sys.exit("\n".join(found))
+        sys.exit(print(f"All {count} OxygenOS images match OnePlus's update file"))
     found = check(*sys.argv[1:4])
     if found:
         sys.exit("\n".join(found))
