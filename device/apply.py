@@ -13,7 +13,9 @@ Patches must apply without fuzz or moved lines. KERNEL_DIR holds:
 import argparse
 import json
 import os
+import re
 import shutil
+import struct
 import subprocess
 import sys
 import tempfile
@@ -25,6 +27,9 @@ FIRMWARE_REPO, FIRMWARE = "vendor/oneplus/infiniti", ("Android.mk", "BoardConfig
 FIRMWARE_PATCH = "device/oneplus/infiniti", "0001-no-firmware.patch"
 KERNEL = "vendor/oneplus/infiniti-kernel"
 HEADERS = "vendor/oneplus/infiniti-kernel-headers"
+PLACES = ("system_dlkm", "vendor_boot", "recovery", "vendor_dlkm")
+COMMON = "device/oneplus/sm8850-common"
+TREE_LISTS = {"modules.load": "vendor_dlkm", "modules.load.vendor_boot": "vendor_ramdisk", "modules.load.recovery": "vendor_ramdisk"}
 STATE = ".infiniti-applied.json"
 HOSTS_REPO, HOSTS = "system/core", "rootdir/etc/hosts"
 HOSTS_SOURCES = "out/infiniti-hosts"
@@ -199,17 +204,86 @@ def load_list(path):
     return [line.split("/")[-1] for line in path.read_text().split()]
 
 
-def sort_modules(kernel):
+def read_driver(path):
+    """(drivers it names, symbols it needs, symbols it provides), read from a built .ko the way depmod does."""
+    data = path.read_bytes()
+    try:
+        if data[:6] != b"\x7fELF\x02\x01":
+            raise ValueError
+        offset, = struct.unpack_from("<Q", data, 40)
+        size, count, index = struct.unpack_from("<3H", data, 58)
+        heads = [struct.unpack_from("<2I4Q2I2Q", data, offset + i * size) for i in range(count)]
+
+        def text(section, start):
+            begin = heads[section][4] + start
+            return data[begin:data.index(b"\0", begin)].decode()
+        info, = [data[h[4]:h[4] + h[5]] for h in heads if text(index, h[0]) == ".modinfo"]
+        table, = [h for h in heads if h[1] == 2]
+        needs, provides = set(), set()
+        for name, _, _, section, _, _ in struct.iter_unpack("<I2BH2Q", data[table[4]:table[4] + table[5]]):
+            symbol = text(table[6], name)
+            if section == 0:
+                needs.add(symbol)
+            elif symbol.startswith("__ksymtab_"):
+                provides.add(symbol.removeprefix("__ksymtab_"))
+    except (ValueError, IndexError, struct.error) as error:
+        raise ApplyError(f"cannot read driver {path.name}") from error
+    names = set()
+    for line in info.decode(errors="replace").split("\0"):
+        key, _, value = line.partition("=")
+        if key in ("depends", "softdep", "weakdep"):
+            names |= {n for n in re.split(r"[,\s]+", value) if n and not n.endswith(":")}
+    return names, needs - {""}, provides
+
+
+def module_name(name):
+    return name.removesuffix(".ko").replace("-", "_")
+
+
+def read_excluded(path):
+    """{driver: the load list it is taken out of, or None}"""
+    excluded = {}
+    for line in path.read_text().splitlines():
+        if not line.strip() or line.startswith("#"):
+            continue
+        name, place, reason = (line.split(maxsplit=2) + ["", ""])[:3]
+        if not name.endswith(".ko") or place not in ("-", *PLACES[1:]) or not reason or name in excluded:
+            raise ApplyError(f"{path.name}: bad line: {line}")
+        excluded[name] = None if place == "-" else place
+    return excluded
+
+
+def leave_out(files, lists, excluded):
+    """Remove the excluded drivers, or stop if something that stays wants one."""
+    problems = []
+    for place, names in lists.items():
+        problems += [f"{n} is in the {place} load list" for n in names if n in excluded and excluded[n] != place]
+        names[:] = [n for n in names if excluded.get(n) != place]
+    drivers = {name: read_driver(path) for name, path in files.items()}
+    gone = {name: drivers[name] for name in files if name in excluded}
+    for name, (named, needs, _) in drivers.items():
+        if name in gone:
+            continue
+        named = {module_name(n) for n in named}
+        problems += [f"{name} needs {other}" for other, (_, _, provides) in gone.items()
+                     if module_name(other) in named or needs & provides]
+    if problems:
+        raise ApplyError(f"drivers in exclude_drivers.txt are still wanted: {sorted(problems)}")
+    return {name: path for name, path in files.items() if name not in gone}
+
+
+def sort_modules(kernel, excluded):
     """{folder: {name: file}}. Drivers in no list go to vendor_dlkm, where the vendor can load them on demand."""
     files = {}
     for path in sorted(kernel.glob("modules/**/*.ko")):
         if path.name in files:
             raise ApplyError(f"two copies of {path.name}")
         files[path.name] = path
-    lists = {place: load_list(kernel / f"modules.load.{place}") for place in ("system_dlkm", "vendor_boot", "recovery", "vendor_dlkm")}
+    lists = {place: load_list(kernel / f"modules.load.{place}") for place in PLACES}
     absent = sorted({n for names in lists.values() for n in names} - files.keys())
     if absent:
         raise ApplyError(f"drivers listed but not built: {absent}")
+    files = leave_out(files, lists, excluded)
     system, ramdisk = set(lists["system_dlkm"]), {*lists["vendor_boot"], *lists["recovery"]}
     vendor = set(lists["vendor_dlkm"]) | (files.keys() - system - ramdisk)
     return {place: {n: files[n] for n in sorted(names)}
@@ -225,12 +299,18 @@ def fresh(path):
 
 def import_kernel(top, kernel):
     needed = ["Image", "dtbo.img", "system_dlkm.modules.blocklist", *(f"include/{h}" for h in NEEDED_HEADERS),
-              *(f"modules.load.{p}" for p in ("system_dlkm", "vendor_boot", "recovery", "vendor_dlkm"))]
+              *(f"modules.load.{p}" for p in PLACES)]
     absent = [n for n in needed if not (kernel / n).is_file()]
     trees = sorted(kernel.glob("dtb/*.dtb"))
     if absent or not trees:
         raise ApplyError(f"kernel folder lacks {absent or 'dtb/*.dtb'}")
-    folders = sort_modules(kernel)
+    folders = sort_modules(kernel, read_excluded(HERE / "exclude_drivers.txt"))
+    # The build reads the load lists in the device tree, not the kernel folder's.
+    for name, place in TREE_LISTS.items():
+        path = top / COMMON / name
+        lost = sorted(set(load_list(path)) - folders[place].keys()) if path.is_file() else []
+        if lost:
+            raise ApplyError(f"{COMMON}/{name} lists drivers that are not in {place}: {lost}")
     out = fresh(top / KERNEL)
     for name in ("Image", "dtbo.img", "system_dlkm.modules.blocklist", "modules.load.system_dlkm"):
         shutil.copy(kernel / name, out / name)

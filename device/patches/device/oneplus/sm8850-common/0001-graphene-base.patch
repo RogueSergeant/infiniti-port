@@ -376,6 +376,18 @@ index e90da970956e5e58801318c4502e7b7245c27e5c..0e66b213ee36fb6c45e21f9d180ea7a2
  prebuilt_etc {
      name: "init.oplus.rc",
      src: "init.oplus.rc",
+diff --git a/modules.load b/modules.load
+index 594786c17c62624a7e8d5bdf8ff552151ccf739c..7a514a36a4a0fc980997e0532e612144e2279f3d 100644
+--- a/modules.load
++++ b/modules.load
+@@ -79,7 +79,6 @@ icnss2.ko
+ ipam.ko
+ ipanetm.ko
+ ipclite.ko
+-ipclite_test.ko
+ leds-qcom-flash.ko
+ leds-qpnp-vibrator-ldo.ko
+ leds_aw210xx_algo.ko
 diff --git a/overlay/FrameworksResTargetCommon/res/values/config.xml b/overlay/FrameworksResTargetCommon/res/values/config.xml
 index d93510cc00e698d31d4da6c8bb9257cadec9d17f..a552d661086c7c66968d6ec14a12c116cd37e981 100644
 --- a/overlay/FrameworksResTargetCommon/res/values/config.xml
