@@ -41,7 +41,12 @@ def project(tmp_path):
     script("manifest/verify.py", f"import sys\nopen({str(log)!r}, 'a').write('verify ' + sys.argv[1] + '\\n')\n")
     script("kernel/sources.json", "{}")
     script("kernel/patches/a.patch", "x")
-    script("kernel/build_full.sh", f'echo kernel "$1" >> {log}\n[ ! -e {tmp_path}/fail-$1 ] || exit 1\nmkdir -p "$3"/{{dtb,include,modules}}\n'
+    script("kernel/fetch.py", "")
+    script("kernel/apply.sh", "")
+    script("kernel/collect.py", "")
+    script("kernel/build_full.sh", f'echo kernel "$1" $4 >> {log}\n[ ! -e {tmp_path}/fail-$1 ] || exit 1\nmkdir -p "$2" "$3"/{{dtb,include,modules}}\n'
+           '[ -n "${4:-}" ] || echo "$1" > "$2/built"\n'
+           f'[ ! -e {tmp_path}/fail-collect-$1 ] || exit 1\n'
            'for f in Image dtbo.img kernel.release Module.symvers system_dlkm.modules.blocklist '
            'modules.load.system_dlkm modules.load.vendor_dlkm modules.load.vendor_boot modules.load.recovery; do echo x > "$3/$f"; done\n'
            f'[ ! -e {tmp_path}/no-dtbo ] || rm "$3/dtbo.img"\n')
@@ -336,6 +341,66 @@ def test_incomplete_kernel_output_stops(build, tmp_path):
     result = build()
     assert result.returncode != 0 and finished(result) == STAGES[:3]
     assert "did not produce dtbo.img" in logs(build)["kernel-A.log"]
+
+
+def kernel_runs(result):
+    return [line for line in result.log if line.startswith("kernel ")]
+
+
+def test_kernel_is_collected_again_without_building(build, project, tmp_path):
+    (tmp_path / "fail-collect-A").touch()
+    assert build().returncode != 0
+    (tmp_path / "fail-collect-A").unlink()
+    (project / "kernel/collect.py").write_text("fixed")
+    result = build("--collect-kernel")
+    assert result.returncode == 0, result.stdout + result.stderr + str(logs(build))
+    # B and C were never built, so they still are.
+    assert kernel_runs(result) == ["kernel A --collect", "kernel B", "kernel C"]
+    assert "kernel-A: already done" in build("--until", "kernel-A").stdout
+
+
+def test_a_collect_fix_reaches_finished_kernels_too(build, project):
+    assert build().returncode == 0
+    (project / "kernel/collect.py").write_text("fixed")
+    assert kernel_runs(build("--collect-kernel")) == ["kernel A --collect", "kernel B --collect", "kernel C --collect"]
+
+
+def test_kernel_is_built_again_without_the_option(build, tmp_path):
+    (tmp_path / "fail-collect-A").touch()
+    assert build().returncode != 0
+    assert kernel_runs(build()) == ["kernel A"]
+
+
+@pytest.mark.parametrize("name", ["patches/a.patch", "sources.json", "fetch.py", "apply.sh"])
+def test_old_kernel_is_not_collected_after_its_sources_changed(build, project, tmp_path, name):
+    (tmp_path / "fail-collect-A").touch()
+    assert build().returncode != 0
+    (tmp_path / "fail-collect-A").unlink()
+    (project / "kernel" / name).write_text("[]")
+    result = build("--collect-kernel")
+    assert result.returncode != 0 and kernel_runs(result) == []
+    assert "without --collect-kernel" in logs(build)["kernel-A.log"]
+    assert build().returncode == 0
+
+
+def test_kernel_built_by_hand_is_not_collected(build):
+    """Nothing says which patches it was built from."""
+    (build.work / "kernel-src-A").mkdir(parents=True)
+    (build.work / "kernel-src-A/built").write_text("A\n")
+    result = build("--collect-kernel")
+    assert result.returncode != 0 and kernel_runs(result) == []
+
+
+def test_unfinished_kernel_build_is_not_collected(build, tmp_path):
+    (tmp_path / "fail-A").touch()
+    assert build().returncode != 0
+    (tmp_path / "fail-A").unlink()
+    assert kernel_runs(build("--collect-kernel"))[0] == "kernel A"
+
+
+def test_collect_kernel_is_only_for_our_own_build(build):
+    result = build("--lineage", "--collect-kernel")
+    assert result.returncode != 0 and "only for our own build" in result.stderr
 
 
 @pytest.fixture
