@@ -586,7 +586,7 @@ index 0000000000000000000000000000000000000000..4c6d6ac43437cfc2413fd68d863cbafe
 +rw_dir_file(hal_power_default, vendor_sysfs_scsi_host)
 diff --git a/sepolicy/vendor/postinstall.te b/sepolicy/vendor/postinstall.te
 new file mode 100644
-index 0000000000000000000000000000000000000000..997f057b73ce8a7786f7848e5851337d25f3d866
+index 0000000000000000000000000000000000000000..a1a39d89329c93a2a039f4d7358271ad776bb230
 --- /dev/null
 +++ b/sepolicy/vendor/postinstall.te
 @@ -0,0 +1,7 @@
@@ -594,7 +594,7 @@ index 0000000000000000000000000000000000000000..997f057b73ce8a7786f7848e5851337d
 +# SPDX-License-Identifier: Apache-2.0
 +# From LineageOS/android_device_lineage_sepolicy d6071a6c, qcom/vendor/postinstall.te
 +# The anti-rollback check reads xbl_config in both slots during an update.
-+# If it cannot open them it reports success, so without these rules it would protect nothing.
++# Our patched check stops the update if it cannot open them, so without these rules every update would stop.
 +allow postinstall block_device:dir search;
 +allow postinstall vendor_custom_ab_block_device:blk_file r_file_perms;
 diff --git a/sepolicy/vendor/property.te b/sepolicy/vendor/property.te
