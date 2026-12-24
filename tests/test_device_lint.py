@@ -1,5 +1,6 @@
 import importlib.util
 import os
+import re
 from pathlib import Path
 
 import pytest
@@ -102,7 +103,11 @@ def test_real_policy_compiles(variant):
 @pytest.mark.parametrize("rule,message", [
     ("allow hal_nfc_default no_such_type:file read;", "unknown type"),
     ("allow hal_nfc_default system_data_file:file write;", "neverallow"),
-    ("permissive hal_nfc_default;", "permissive: hal_nfc_default")])
+    ("permissive hal_nfc_default;", "permissive: hal_nfc_default"),
+    # Forbidding what the anti-rollback check needs must clash, which proves that the rules allow it.
+    ("neverallow postinstall vendor_custom_ab_block_device:blk_file open;", "neverallow"),
+    ("neverallow postinstall vendor_custom_ab_block_device:blk_file read;", "neverallow"),
+    ("neverallow postinstall block_device:dir search;", "neverallow")])
 def test_real_policy_lint_catches_bad_rules(rule, message, monkeypatch, tmp_path):
     bad = tmp_path / "zz.te"
     bad.write_text(rule + "\n")
@@ -114,3 +119,12 @@ def test_real_policy_lint_catches_bad_rules(rule, message, monkeypatch, tmp_path
         return files
     monkeypatch.setattr(p, "sources", with_bad)
     assert message in "\n".join(p.lint(Path(os.environ["PORT_TREE"]).resolve(), os.environ["CHECKPOLICY"]))
+
+
+@needs_tree
+def test_anti_rollback_partition_has_the_label_the_rule_names():
+    text = (Path(os.environ["PORT_TREE"]) / "device/qcom/sepolicy_vndr/sm8850/generic/vendor/canoe/file_contexts").read_text()
+    rules = [x.split() for x in text.splitlines() if "/dev/block/platform/soc/1d84000.ufshc/by-name/" in x]
+    for slot in "ab":
+        name = f"/dev/block/platform/soc/1d84000.ufshc/by-name/xbl_config_{slot}"
+        assert [r[-1] for r in rules if re.fullmatch(r[0], name)] == ["u:object_r:vendor_custom_ab_block_device:s0"]

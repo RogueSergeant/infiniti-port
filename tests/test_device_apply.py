@@ -2,6 +2,7 @@ import hashlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -225,6 +226,41 @@ BUILT = set("boot dtbo init_boot odm product pvmfw recovery system system_dlkm s
             "vbmeta_vendor vendor vendor_boot vendor_dlkm".split())
 
 
+COMMON = "device/oneplus/sm8850-common"
+GUARD = "POSTINSTALL|arb|rollback|avb|vbmeta|verity|thermal|horae|charg|health|keymint|KmSet|weaver|assert|blocklist|neverallow|seccomp|persistentData|ota_"
+
+
+def removed_lines(text):
+    """Comments do nothing, so they do not count."""
+    return [x[1:].strip() for x in text.splitlines() if x.startswith("-") and not re.match(r"---|-\s*(#|//)", x)]
+
+
+def test_update_keeps_the_anti_rollback_check():
+    """LineageOS supplies the step and the tool, so our changes must leave both alone and add the access the tool needs."""
+    removed = [x for p in (ROOT / "device/patches").rglob("*.patch") for x in removed_lines(p.read_text())]
+    assert removed and not [x for x in removed if "arb_check" in x or "POSTINSTALL" in x or "FILESYSTEM_TYPE" in x]
+    assert "arb_check" not in (ROOT / "device/remove.txt").read_text()
+    rules = (ROOT / "device/patches" / COMMON / "0001-graphene-base.patch").read_text().split("b/sepolicy/vendor/postinstall.te\n")[-1].split("diff --git")[0]
+    assert "+allow postinstall block_device:dir search;" in rules
+    assert "+allow postinstall vendor_custom_ab_block_device:blk_file r_file_perms;" in rules
+
+
+def undocumented(patches, notes):
+    """Removed lines that look related to safety, unless the list in the notes names them."""
+    section = notes.split("## Safety and security parts removed")[1].split("\n## ")[0]
+    named = re.findall(r"`([^`]+)`", section)
+    return sorted({x for text in patches for x in removed_lines(text) if re.search(GUARD, x, re.I) and not any(n in x for n in named)})
+
+
+def test_every_safety_removal_is_in_the_notes():
+    notes = (ROOT / "device/NOTES.md").read_text()
+    deleted = "\n".join("-" + x for x in (ROOT / "device/remove.txt").read_text().splitlines() if not x.startswith("#"))
+    patches = [deleted, *(p.read_text() for p in (ROOT / "device/patches").rglob("*.patch"))]
+    assert undocumented(patches, notes) == []
+    lost = "-    POSTINSTALL_PATH_odm=bin/xbl_config_arb_check \\\n-    android.hardware.thermal-service.qti\n"
+    assert len(undocumented([*patches, lost], notes)) == 2
+
+
 def firmware_check():
     """The part of our firmware patch that stops a build, as a makefile."""
     repo, name = a.FIRMWARE_PATCH
@@ -306,6 +342,10 @@ def test_real_product_makefiles(tmp_path):
     packages = {x[4:].strip() for x in done.stdout.splitlines() if x.startswith("PKG ")}
     assert not {p for p in packages if any(w in p.lower() for w in ("wfd", "trustedui", "euicc", "qcc_", "lineage", "ifaa"))}
     assert {"android.hardware.power-service-qti", "android.hardware.nfc2-service.nxp"} <= packages
+    step = {"RUN_POSTINSTALL_odm=true", "POSTINSTALL_PATH_odm=bin/xbl_config_arb_check", "FILESYSTEM_TYPE_odm=erofs", "POSTINSTALL_OPTIONAL_odm=false"}
+    assert step <= set(values["AB_OTA_POSTINSTALL_CONFIG"].split()) and "xbl_config_arb_check" in packages
+    module = (top / "hardware/qcom-caf/common/xbl_config_arb_check/Android.bp").read_text()
+    assert 'name: "xbl_config_arb_check"' in module and "device_specific: true" in module
     own = ("device/oneplus", "hardware/oplus", "hardware/qcom-caf", "vendor/qcom")
     copied = [x[5:].split(":")[0] for x in done.stdout.splitlines() if x.startswith("COPY ")]
     assert [c for c in copied if c.startswith(own) and not (top / c).exists()] == []

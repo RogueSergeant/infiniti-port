@@ -33,10 +33,47 @@
 - **Verified boot:** `--flags 3` and the public test keys are gone. `apply.py` makes a throwaway key in `out/` for the build. Signing must replace it, and the release check fails if any image still uses it (`tests/test_device_avb_key.py`).
 - **Firmware:** the `radio` folder, holding all 41 partition images, is deleted with the makefiles that package it. This is a separate patch, and `device/apply.py --firmware-only SOURCE_TREE` applies it alone to plain LineageOS at the same commits. Firmware files inside vendor and odm stay (GPU, touch, camera, fingerprint). `pvmfw` is Android's own build.
 - **Removed:** trusted UI, casting, face unlock, Alipay and IFAA payment, hotword, Qualcomm data collection and diagnostics, Google eSIM app, and Lineage's HALs and settings.
-- **Kept:** charging, thermal, power, modem, fingerprint and OnePlus's eSIM switch service, which controls the second SIM slot.
+- **Kept:** the anti-rollback check during updates (see below), charging, thermal, power, modem, fingerprint and OnePlus's eSIM switch service, which controls the second SIM slot.
 - **eSIM is not supported**, and an installed eSIM will stop working. See below.
 - **Location:** satellite assistance data will not download, so a first fix may be slow.
 - **Remote key provisioning** uses GrapheneOS's server.
+
+## Anti-rollback check during updates
+
+The phone may refuse to start firmware with a lower anti-rollback number than it has already used. Updates from this build carry no firmware, so the other slot could still hold old firmware. LineageOS's `xbl_config_arb_check` runs from the new odm during every update and compares the number in `xbl_config_a` and `xbl_config_b`. If the target slot's number is lower, the update stops before switching slot. The step is mandatory (`POSTINSTALL_OPTIONAL_odm=false`).
+
+An earlier version of our patch removed this step by mistake, treating it as part of the firmware.
+
+- **It needs our SELinux rule.** If the tool cannot open the partitions it reports success. LineageOS keeps the rule in a repository we do not use, so `sepolicy/vendor/postinstall.te` adds it.
+- **Check the first update.** The update log must show `arb_current` and `arb_target`. If it says `cannot be read, assuming everything is ok`, the check is not working.
+- **Limits:** it covers only `xbl_config` and only updates. It does not run when images are flashed with fastboot.
+- The tool's logic, repeated in Python, reads the stock EU 17.0.2.301 image correctly. Its number there is 0.
+
+## Safety and security parts removed
+
+These are the ones found by reading every removal in `device/patches` and `device/remove.txt`. `tests/test_device_apply.py` also fails if a removal looks related to safety and is not named here.
+
+| Removed | Reason and effect |
+|---|---|
+| `--flags 3` and `testkey_rsa4096` | They turned verified boot off or let anyone sign. Safer without them |
+| `radio` firmware and `BoardConfigVendor.mk` | Updates must not write firmware |
+| `TARGET_OTA_ASSERT_DEVICE` | Only LineageOS's build reads it. The update still names the device `infiniti`, but nothing tells one region's phone from another's |
+| `init_oplus.cpp` (region detection) | Needs LineageOS's `init`. The build always claims to be the EU model, so do not install it on another region's phone |
+| `KmSetDeviceIds` | Writes the serial number and IMEIs into the secure hardware if none are stored. That may be permanent. Without it, apps cannot get hardware proof of those identifiers if OnePlus's own are missing |
+| `SYS_ADMIN` and `SYS_NICE` for Weaver and StrongBox | Copied from the corvette port. The SELinux policy grants neither service these powers, so they could not have used them. Screen lock setup must still be tested |
+| `android.hardware.weaver-service.nxp` | Replaced by `android.hardware.weaver2-service.nxp`, the matching module in Android's own `hardware/nxp/weaver` |
+| `vendor.lineage.health-service.default` and `charging_control` | LineageOS's charge limit, which needs its own settings. Charging and heat protection do not use it. Whether GrapheneOS's charge limit works is not known |
+| `vendor.lineage.powershare-service.oplus` | Reverse charging cannot be turned on |
+| `"charger.recovery"` override | **Not justified yet.** Copied from the corvette port, which does not explain it. Recovery now gets Android's own charger program as well as Qualcomm's health service |
+| `system_dlkm` blocklist copy (`modules.systemdlkm_blocklist`) | Now comes from our kernel folder |
+| `hardware/qcom-caf/thermal` namespace lines | Moved to `common.mk`, not lost. The thermal HAL is still installed |
+| `config_persistentDataPackageName` | Gave Google Play services access to the factory reset protection data. GrapheneOS leaves it empty |
+| Face unlock, `IFAAService` and `fingerprintpay` | Weaker or unwanted ways to unlock and pay |
+| Trusted UI (`libtrustedapploader`, `libsi`) and `vendor_vm-system_mountpoint` | Not wanted. No app can use its protected confirmation screen |
+| `seccomp_policy` files for casting (`wfd`) | Their services are removed as well |
+| `permissive` SELinux test domains | Safer without them |
+| Diagnostics (`diag`, `qxdm`) and `qcc` data collection | Less access and less data sent |
+| eSIM app, switch app and their SELinux rules | See below |
 
 ## SIM slots and eSIM
 

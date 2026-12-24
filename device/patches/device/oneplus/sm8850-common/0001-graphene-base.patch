@@ -134,28 +134,10 @@ index a290222c7803d1909bb799ac0a2c20299bbcea78..02d4da1e850ebc97e0c69af2487d4fbd
  BOARD_WPA_SUPPLICANT_PRIVATE_LIB := $(BOARD_HOSTAPD_PRIVATE_LIB)
  BOARD_WPA_SUPPLICANT_PRIVATE_LIB_EVENT := "ON"
 diff --git a/common.mk b/common.mk
-index 0afb3eeaaecc1b5d8b083a8bb7c38714a8dcd783..d5a3fb01aa3f2cab91aabc9e917c39820a60a2c1 100644
+index 0afb3eeaaecc1b5d8b083a8bb7c38714a8dcd783..06ba7c8b69b18e53eafdb68c2b502c974fbb1db5 100644
 --- a/common.mk
 +++ b/common.mk
-@@ -21,16 +21,9 @@ AB_OTA_POSTINSTALL_CONFIG += \
-     FILESYSTEM_TYPE_vendor=erofs \
-     POSTINSTALL_OPTIONAL_vendor=true
- 
--AB_OTA_POSTINSTALL_CONFIG += \
--    RUN_POSTINSTALL_odm=true \
--    POSTINSTALL_PATH_odm=bin/xbl_config_arb_check \
--    FILESYSTEM_TYPE_odm=erofs \
--    POSTINSTALL_OPTIONAL_odm=false
--
- PRODUCT_PACKAGES += \
-     checkpoint_gc \
--    otapreopt_script \
--    xbl_config_arb_check
-+    otapreopt_script
- 
- # Audio
- PRODUCT_PACKAGES += \
-@@ -208,13 +201,6 @@ PRODUCT_COPY_FILES += \
+@@ -208,13 +208,6 @@ PRODUCT_COPY_FILES += \
  
  $(call soong_config_set_bool,qtidisplay,wcg_vendor_render_intents,true)
  
@@ -169,7 +151,7 @@ index 0afb3eeaaecc1b5d8b083a8bb7c38714a8dcd783..d5a3fb01aa3f2cab91aabc9e917c3982
  # DRM
  PRODUCT_PACKAGES += \
      android.hardware.drm-service.clearkey \
-@@ -223,19 +209,13 @@ PRODUCT_PACKAGES += \
+@@ -223,19 +216,13 @@ PRODUCT_PACKAGES += \
  # Enforce generic ramdisk allow list
  $(call inherit-product, $(SRC_TARGET_DIR)/product/generic_ramdisk.mk)
  
@@ -190,7 +172,7 @@ index 0afb3eeaaecc1b5d8b083a8bb7c38714a8dcd783..d5a3fb01aa3f2cab91aabc9e917c3982
  PRODUCT_COPY_FILES += \
      frameworks/native/data/etc/android.hardware.fingerprint.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.fingerprint.xml
  endif
-@@ -261,10 +241,6 @@ PRODUCT_PACKAGES += \
+@@ -261,10 +248,6 @@ PRODUCT_PACKAGES += \
      android.hardware.health-service.qti \
      android.hardware.health-service.qti_recovery
  
@@ -201,7 +183,7 @@ index 0afb3eeaaecc1b5d8b083a8bb7c38714a8dcd783..d5a3fb01aa3f2cab91aabc9e917c3982
  # HWUI
  TARGET_USES_VULKAN := true
  
-@@ -272,7 +248,6 @@ TARGET_USES_VULKAN := true
+@@ -272,7 +255,6 @@ TARGET_USES_VULKAN := true
  PRODUCT_PACKAGES += \
      charger_fstab.qcom \
      fstab.qcom \
@@ -209,7 +191,7 @@ index 0afb3eeaaecc1b5d8b083a8bb7c38714a8dcd783..d5a3fb01aa3f2cab91aabc9e917c3982
      init.class_main.sh \
      init.kernel.post_boot-alor_default_6_2.sh \
      init.kernel.post_boot-canoe_5_1.sh \
-@@ -291,7 +266,8 @@ PRODUCT_PACKAGES += \
+@@ -291,7 +273,8 @@ PRODUCT_PACKAGES += \
      ueventd.oplus.rc \
      ueventd.qcom.rc
  
@@ -219,7 +201,7 @@ index 0afb3eeaaecc1b5d8b083a8bb7c38714a8dcd783..d5a3fb01aa3f2cab91aabc9e917c3982
  
  # IPACM
  ifneq ($(TARGET_IS_TABLET),true)
-@@ -312,12 +288,12 @@ endif
+@@ -312,12 +295,12 @@ endif
  
  # Kernel
  PRODUCT_COPY_FILES += \
@@ -235,7 +217,7 @@ index 0afb3eeaaecc1b5d8b083a8bb7c38714a8dcd783..d5a3fb01aa3f2cab91aabc9e917c3982
  
  PRODUCT_COPY_FILES += \
      frameworks/native/data/etc/android.hardware.keystore.app_attest_key.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.keystore.app_attest_key.xml \
-@@ -329,16 +305,6 @@ PRODUCT_SOONG_NAMESPACES += \
+@@ -329,16 +312,6 @@ PRODUCT_SOONG_NAMESPACES += \
      hardware/nxp/weaver/generic
  endif
  
@@ -252,7 +234,7 @@ index 0afb3eeaaecc1b5d8b083a8bb7c38714a8dcd783..d5a3fb01aa3f2cab91aabc9e917c3982
  # Memtrack
  PRODUCT_PACKAGES += \
      vendor.qti.hardware.memtrack-service
-@@ -372,13 +338,10 @@ PRODUCT_PACKAGES += \
+@@ -372,13 +345,10 @@ PRODUCT_PACKAGES += \
  $(call inherit-product, hardware/oplus/overlay/generic/generic.mk)
  $(call inherit-product, hardware/oplus/overlay/qssi/qssi.mk)
  
@@ -267,7 +249,7 @@ index 0afb3eeaaecc1b5d8b083a8bb7c38714a8dcd783..d5a3fb01aa3f2cab91aabc9e917c3982
      OPlusFrameworksResCommon \
      OPlusSettingsResCommon \
      OPlusSystemUIResCommon \
-@@ -391,12 +354,9 @@ PRODUCT_PACKAGES += \
+@@ -391,12 +361,9 @@ PRODUCT_PACKAGES += \
  endif
  
  # Partitions
@@ -283,7 +265,7 @@ index 0afb3eeaaecc1b5d8b083a8bb7c38714a8dcd783..d5a3fb01aa3f2cab91aabc9e917c3982
  
  PRODUCT_BUILD_PVMFW_IMAGE := true
  PRODUCT_USE_DYNAMIC_PARTITIONS := true
-@@ -414,7 +374,7 @@ PRODUCT_PACKAGES += \
+@@ -414,7 +381,7 @@ PRODUCT_PACKAGES += \
  PRODUCT_COPY_FILES += \
      vendor/qcom/opensource/power/config/canoe/powerhint.xml:$(TARGET_COPY_OUT_VENDOR)/etc/powerhint.xml
  
@@ -292,7 +274,7 @@ index 0afb3eeaaecc1b5d8b083a8bb7c38714a8dcd783..d5a3fb01aa3f2cab91aabc9e917c3982
  
  # QSPA
  PRODUCT_PACKAGES += \
-@@ -464,7 +424,18 @@ PRODUCT_SHIPPING_API_LEVEL += 36
+@@ -464,7 +431,18 @@ PRODUCT_SHIPPING_API_LEVEL += 36
  # Soong namespaces
  PRODUCT_SOONG_NAMESPACES += \
      $(LOCAL_PATH) \
@@ -312,7 +294,7 @@ index 0afb3eeaaecc1b5d8b083a8bb7c38714a8dcd783..d5a3fb01aa3f2cab91aabc9e917c3982
  
  # Storage
  $(call inherit-product, $(SRC_TARGET_DIR)/product/emulated_storage.mk)
-@@ -511,12 +482,8 @@ PRODUCT_PACKAGES += \
+@@ -511,12 +489,8 @@ PRODUCT_PACKAGES += \
  # Touch
  ifneq ($(TARGET_IS_TABLET),true)
  PRODUCT_PACKAGES += \
@@ -326,7 +308,7 @@ index 0afb3eeaaecc1b5d8b083a8bb7c38714a8dcd783..d5a3fb01aa3f2cab91aabc9e917c3982
  endif
  
  # Update engine
-@@ -596,6 +563,9 @@ PRODUCT_COPY_FILES += \
+@@ -596,6 +570,9 @@ PRODUCT_COPY_FILES += \
      frameworks/native/data/etc/android.hardware.wifi.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.hardware.wifi.xml \
      frameworks/native/data/etc/android.software.ipsec_tunnels.xml:$(TARGET_COPY_OUT_VENDOR)/etc/permissions/android.software.ipsec_tunnels.xml
  
@@ -575,6 +557,17 @@ index 0000000000000000000000000000000000000000..b9d3d53a592a4258aa801391d4067fba
 +rw_dir_file(hal_power_default, vendor_sysfs_graphics)
 +rw_dir_file(hal_power_default, vendor_sysfs_kgsl)
 +rw_dir_file(hal_power_default, vendor_sysfs_scsi_host)
+diff --git a/sepolicy/vendor/postinstall.te b/sepolicy/vendor/postinstall.te
+new file mode 100644
+index 0000000000000000000000000000000000000000..64ac4fe4027bc0d6800dd411a86a8efde3ba3cbf
+--- /dev/null
++++ b/sepolicy/vendor/postinstall.te
+@@ -0,0 +1,5 @@
++# The anti-rollback check reads xbl_config in both slots during an update.
++# If it cannot open them it reports success, so without these rules it would protect nothing.
++# Origin: LineageOS/android_device_lineage_sepolicy d6071a6c, qcom/vendor/postinstall.te
++allow postinstall block_device:dir search;
++allow postinstall vendor_custom_ab_block_device:blk_file r_file_perms;
 diff --git a/sepolicy/vendor/property.te b/sepolicy/vendor/property.te
 new file mode 100644
 index 0000000000000000000000000000000000000000..6af55fb61f65a96c6b25c5bcaf91b001ea93ecd8
