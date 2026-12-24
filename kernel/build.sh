@@ -53,6 +53,10 @@ fi
 python3 -I "$here/check_config.py" "$out/.config" "$va" "$common/arch/arm64/configs/gki_defconfig"
 cp "$out/.config" "$results/config"
 
+# Kleaf rejects a defconfig that is not in this minimal form.
+kmake savedefconfig
+diff -u "$common/arch/arm64/configs/gki_defconfig" "$out/defconfig"
+
 kmake rustavailable
 kmake Image modules
 

@@ -32,6 +32,16 @@
       "commit": "cbd0df5c9304f88e470d264a57fd6383edb13fea"
     }
   },
+  "load_lists": {
+    "url": "https://github.com/LineageOS/android_device_oneplus_sm8850-common",
+    "branch": "lineage-24.0",
+    "commit": "8df7efa2b3fd88460f5ce79bd41231c6b0b14ac1",
+    "files": {
+      "vendor_dlkm": "modules.load",
+      "vendor_boot": "modules.load.vendor_boot",
+      "recovery": "modules.load.recovery"
+    }
+  },
   "projects": [
     {
       "path": "common",
@@ -83,6 +93,11 @@
       "ci": true,
       "sparse": [
         "clang-r536225"
+      ],
+      "trim": [
+        "/*",
+        "!/clang-stable/",
+        "!/clang-r547379/*/"
       ]
     },
     {
@@ -125,6 +140,12 @@
       "ci": true,
       "sparse": [
         "linux-x86/1.82.0.p2"
+      ],
+      "trim": [
+        "/*",
+        "!/linux-x86/1.82.0/*/",
+        "!/linux-x86/1.82.0.p1/*/",
+        "!/linux-x86/1.83.0/*/"
       ]
     },
     {

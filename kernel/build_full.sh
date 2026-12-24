@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Usage: build_full.sh A|B|C WORK_DIR OUT_DIR [--dry-run]
+# Build LineageOS's whole canoe_perf kernel: Image, every driver and device trees.
+# UNPROVEN: this has not yet produced a complete build. See kernel/NOTES.md.
+# --dry-run only checks the inputs: host, pinned commits and patches.
+# TRIM=1 saves disk by leaving out compilers the build should not need.
+set -euo pipefail
+
+here=$(cd "$(dirname "$0")" && pwd)
+fail() { echo "build_full.sh: $*" >&2; exit 1; }
+
+[ $# -ge 3 ] && [ $# -le 4 ] || fail "usage: build_full.sh A|B|C WORK_DIR OUT_DIR [--dry-run]"
+case $1 in
+  A) stages=() ;;
+  B) stages=(01-flags) ;;
+  C) stages=(01-flags 02-va48) ;;
+  *) fail "unknown stage: $1" ;;
+esac
+[ $# -eq 3 ] || [ "$4" = --dry-run ] || fail "unknown option: $4"
+[ "$(uname -sm)" = "Linux x86_64" ] || fail "needs x86-64 Linux"
+for tool in git python3 curl; do command -v "$tool" > /dev/null || fail "$tool is not installed"; done
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))' || fail "needs Python 3.12 or newer"
+
+mkdir -p "$2" "$3"
+work=$(realpath "$2")/kernel
+out=$(realpath "$3")
+mkdir -p "$work"
+[ -z "$(ls -A "$out")" ] || [ -f "$out/.build_full" ] || fail "$out has files this script did not make"
+case "$out/" in "$work"/*) fail "OUT_DIR must be outside WORK_DIR/kernel" ;; esac
+
+if [ $# -eq 4 ]; then
+  python3 -I "$here/fetch.py" "$work" check
+  check=$(mktemp -d)
+  trap 'rm -rf "$check"' EXIT
+  python3 -I "$here/fetch.py" "$check" common
+  [ ${#stages[@]} -eq 0 ] || "$here/apply.sh" "$check/common" "${stages[@]}"
+  python3 -I "$here/fetch.py" "$check/lists" lists
+  echo "inputs are valid; the full build itself is unproven"
+  exit 0
+fi
+
+mode=full
+[ "${TRIM:-0}" != 1 ] || mode=trimmed
+python3 -I "$here/fetch.py" "$work" "$mode"
+python3 -I "$here/fetch.py" "$work/lists" lists
+
+if [ ${#stages[@]} -gt 0 ]; then
+  "$here/apply.sh" "$work/common" "${stages[@]}"
+  # Commit with fixed details, so the version string is clean and repeatable.
+  date=$(git -C "$work/common" log -1 --format=%cI)
+  GIT_AUTHOR_DATE=$date GIT_COMMITTER_DATE=$date git -C "$work/common" \
+    -c user.name=infiniti-port -c user.email=infiniti-port@localhost -c commit.gpgsign=false \
+    commit -q --no-verify -m "infiniti-port stage $1"
+fi
+
+# Same command as LineageOS's vendor/lineage/build/tasks/kernel.mk.
+python3 -I "$here/fetch.py" "$work" manifest > "$work/manifest.xml"
+dist=$work/dist
+rm -rf "$dist"
+(cd "$work" && ./tools/bazel \
+  --output_user_root="$work/bazel" --output_root="$work/bazel" \
+  run --experimental_convenience_symlinks=ignore --cpu=arm64 \
+  --repo_manifest "$work:$work/manifest.xml" --config=stamp \
+  --//build/kernel/kleaf:allow_ddk_unsafe_headers \
+  //vendor/oneplus/sm8850:canoe_perf_dist -- --destdir="$dist")
+
+find "$out" -mindepth 1 -delete
+touch "$out/.build_full"
+python3 "$here/collect.py" "$dist" "$work/lists" "$out"

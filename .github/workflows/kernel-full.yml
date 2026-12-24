@@ -1,0 +1,55 @@
+name: kernel-full
+
+# One time-boxed attempt at LineageOS's whole kernel, stage A only.
+# The build only runs when started by hand. The push trigger just makes GitHub list
+# this workflow while it is not on the default branch; the job is then skipped.
+on:
+  workflow_dispatch:
+  push:
+    branches: [kernel]
+    paths: [".github/workflows/kernel-full.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Free disk space
+        run: |
+          df -h
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/local/share/boost
+          df -h
+      - name: Check inputs
+        run: kernel/build_full.sh A "$RUNNER_TEMP/work" "$RUNNER_TEMP/out" --dry-run
+      - name: Build
+        env:
+          TRIM: "1"
+        run: |
+          set -o pipefail
+          mkdir -p results
+          while sleep 60; do { date -u +%T; df -BM --output=avail / | tail -1; free -m | sed -n 2,3p; } >> results/usage.log; done &
+          kernel/build_full.sh A "$RUNNER_TEMP/work" "$RUNNER_TEMP/out" 2>&1 | tee results/build.log
+      - name: Report usage
+        if: always()
+        run: |
+          tail -8 results/usage.log
+          sudo du -xsh "$RUNNER_TEMP"/work/kernel/* 2>/dev/null | sort -h | tail -20
+          if [ -f "$RUNNER_TEMP/out/kernel.release" ]; then
+            (cd "$RUNNER_TEMP/out" && find . -type f -printf '%P\n' | LC_ALL=C sort | xargs sha256sum) > results/SHA256SUMS
+            cp "$RUNNER_TEMP"/out/{kernel.release,Module.symvers,modules.load.*} results/
+          fi
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kernel-full-stage-A
+          path: results
+          if-no-files-found: error
+          retention-days: 30

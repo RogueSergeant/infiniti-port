@@ -16,6 +16,7 @@ import check_config
 import check_flags
 import check_patches
 import check_symbols
+import collect
 import fetch
 
 EXPECTED = {
@@ -29,7 +30,7 @@ EXPECTED = {
 
 def test_every_source_is_pinned_to_a_full_commit():
     sources = json.loads((KERNEL / "sources.json").read_text())
-    pins = [sources["manifest"], sources["build_rules"], sources["patches"], *sources["projects"],
+    pins = [sources["manifest"], sources["build_rules"], sources["patches"], sources["load_lists"], *sources["projects"],
             sources["grapheneos_tag"]["frameworks_base"], sources["grapheneos_tag"]["sepolicy"]]
     for pin in pins:
         assert re.fullmatch(r"[0-9a-f]{40}", pin["commit"])
@@ -49,12 +50,18 @@ def test_ci_only_fetches_from_google():
 
 # Workflow
 
-def test_workflow_is_locked_down():
-    text = (KERNEL.parent / ".github/workflows/kernel.yml").read_text()
+@pytest.mark.parametrize("name", ["kernel.yml", "kernel-full.yml"])
+def test_workflow_is_locked_down(name):
+    text = (KERNEL.parent / ".github/workflows" / name).read_text()
     uses = re.findall(r"uses: (\S+)", text)
     assert uses and all(re.fullmatch(r"actions/[\w-]+@[0-9a-f]{40}", u) for u in uses)
     assert re.findall(r"permissions:\n((?:  .*\n)+)", text) == ["  contents: read\n"]
     assert not re.search(r"secrets\.|actions/cache|ccache|pull_request", text)
+
+
+def test_full_build_only_starts_by_hand():
+    text = (KERNEL.parent / ".github/workflows/kernel-full.yml").read_text()
+    assert text.count("runs-on:") == text.count("if: github.event_name == 'workflow_dispatch'") == 1
 
 
 # Real patches
@@ -146,6 +153,37 @@ def test_fetch_checks_out_the_pinned_commit(sandbox, tmp_path):
     assert git(tmp_path / "out/a/b", "rev-parse", "HEAD") == commit
     with pytest.raises(subprocess.CalledProcessError):
         fetch.fetch({"path": "c", "url": str(source), "commit": "0" * 40}, tmp_path / "out")
+
+
+def test_fetch_can_run_again_over_a_changed_tree(sandbox, tmp_path):
+    source = sandbox[0]
+    commit = git(source, "rev-parse", "HEAD")
+    pin = {"path": "p", "url": str(source), "commit": commit}
+    fetch.fetch(pin, tmp_path)
+    repo = tmp_path / "p"
+    (repo / "f").write_text("changed")
+    (repo / "stray").write_text("x")
+    git(repo, "-c", "user.name=t", "-c", "user.email=t@example.org", "commit", "-qam", "stage")
+    fetch.fetch(pin, tmp_path)
+    assert git(repo, "rev-parse", "HEAD") == commit
+    assert git(repo, "status", "--porcelain") == "" and not (repo / "stray").exists()
+
+
+def test_available_reports_missing_commits(sandbox):
+    url = str(sandbox[0])
+    assert fetch.available({"url": url, "commit": git(sandbox[0], "rev-parse", "HEAD")})
+    assert not fetch.available({"url": url, "commit": "0" * 40})
+
+
+def test_link_needs_a_real_target(tmp_path):
+    (tmp_path / "build/kernel").mkdir(parents=True)
+    (tmp_path / "build/kernel/bazel.sh").write_text("x")
+    project = {"path": "build/kernel", "links": {"tools/bazel": "bazel.sh"}}
+    fetch.link(project, tmp_path)
+    fetch.link(project, tmp_path)
+    assert (tmp_path / "tools/bazel").read_text() == "x"
+    with pytest.raises(SystemExit):
+        fetch.link({"path": "build/kernel", "links": {"y": "missing"}}, tmp_path)
 
 
 # check_config.py
@@ -299,6 +337,96 @@ def test_baseline_then_symbol_report(tmp_path):
     assert subprocess.run(report, check=True, capture_output=True, text=True).stdout == "core_b\n"
     symvers.write_text("")
     assert subprocess.run(report, capture_output=True).returncode != 0
+
+
+# collect.py and build_full.sh
+
+def built_module(symbol, checksum, release="6.12.81-4k", gpl=True, crc=True):
+    """Build a minimal .ko exporting one symbol with a checksum."""
+    names = [("__ksymtab_" + symbol, 5, 0)] + [("__crc_" + symbol, 6, 4)] * crc
+    strtab, symbols = b"\0", bytes(24)
+    for name, section, value in names:
+        symbols += struct.pack("<I2BH2Q", len(strtab), 0, 0, section, value, 0)
+        strtab += name.encode() + b"\0"
+    bodies = [(".modinfo", 1, f"vermagic={release} SMP \0".encode(), 0), (".symtab", 2, symbols, 3), (".strtab", 3, strtab, 0),
+              (".shstrtab", 3, None, 0), ("__ksymtab_gpl" if gpl else "__ksymtab", 1, bytes(8), 0),
+              ("__kcrctab", 1, struct.pack("<2I", 0, checksum), 0)]
+    shstr = b"\0" + b"".join(b[0].encode() + b"\0" for b in bodies)
+    data, headers = b"", [bytes(64)]
+    for name, kind, body, link in bodies:
+        body = shstr if body is None else body
+        start = shstr.index(b"\0" + name.encode() + b"\0") + 1
+        headers.append(struct.pack("<2I4Q2I2Q", start, kind, 0, 0, 64 + len(data), len(body), link, 0, 1, 0))
+        data += body
+    header = b"\x7fELF\x02\x01\x01" + bytes(9) + struct.pack("<2HI3QI6H", 1, 183, 1, 0, 0, 64 + len(data), 0, 64, 0, 0, 64, 7, 4)
+    return header + data + b"".join(headers)
+
+
+@pytest.fixture
+def dist(tmp_path):
+    folder, lists = tmp_path / "dist", tmp_path / "lists"
+    folder.mkdir()
+    lists.mkdir()
+    (folder / "Image").write_bytes(b"x\0Linux version 6.12.81-4k (build-user@build-host) y\0Linux version %s (%s@%s)\0")
+    (folder / "vmlinux.symvers").write_text("0x00000001\tcore\tvmlinux\tEXPORT_SYMBOL\t\n")
+    (folder / "a.ko").write_bytes(built_module("from_a", 0xABC))
+    (folder / "b.ko").write_bytes(built_module("from_b", 2, gpl=False))
+    (folder / "system_dlkm.modules.load").write_text("kernel/drivers/a.ko\n")
+    for place in collect.PLACES[1:]:
+        (lists / f"modules.load.{place}").write_text("b.ko\na.ko\n")
+    for name in ("dtb.img", "dtbo.img"):
+        (folder / name).write_text(name)
+    return folder, lists, tmp_path / "result"
+
+
+def run_collect(dist):
+    return subprocess.run([sys.executable, str(KERNEL / "collect.py"), *map(str, dist)], capture_output=True, text=True)
+
+
+def test_collect_makes_the_agreed_layout(dist):
+    result = run_collect(dist)
+    assert result.returncode == 0, result.stderr
+    out = dist[2]
+    assert (out / "kernel.release").read_text() == "6.12.81-4k\n"
+    assert (out / "modules.load.system_dlkm").read_text() == "a.ko\n"
+    assert (out / "modules.load.recovery").read_text() == "b.ko\na.ko\n"
+    assert (out / "Module.symvers").read_text().splitlines() == [
+        "0x00000001\tcore\tvmlinux\tEXPORT_SYMBOL\t", "0x00000abc\tfrom_a\ta\tEXPORT_SYMBOL_GPL\t",
+        "0x00000002\tfrom_b\tb\tEXPORT_SYMBOL\t"]
+    assert sorted(p.name for p in (out / "modules").iterdir()) == ["a.ko", "b.ko"]
+
+
+@pytest.mark.parametrize("breakage", [
+    lambda d, l: (d / "b.ko").unlink(),
+    lambda d, l: (d / "b.ko").write_bytes(built_module("from_b", 2, release="6.12.69-other")),
+    lambda d, l: (d / "b.ko").write_bytes(built_module("from_a", 2)),
+    lambda d, l: (d / "b.ko").write_bytes(built_module("core", 2)),
+    lambda d, l: (d / "b.ko").write_bytes(built_module("from_b", 2, crc=False)),
+    lambda d, l: (d / "Image").write_bytes(b"no version"),
+    lambda d, l: (d / "vmlinux.symvers").unlink(),
+    lambda d, l: (d / "dtbo.img").unlink(),
+    lambda d, l: (l / "modules.load.recovery").write_text(""),
+    lambda d, l: (d / "system_dlkm.modules.load").unlink(),
+])
+def test_collect_fails_on_an_incomplete_build(dist, breakage):
+    breakage(*dist[:2])
+    assert run_collect(dist).returncode != 0
+
+
+@pytest.mark.parametrize("arguments", [[], ["A"], ["D", "work", "out"], ["A", "work", "out", "--dryrun"]])
+def test_build_full_rejects_bad_arguments(tmp_path, arguments):
+    result = subprocess.run([str(KERNEL / "build_full.sh"), *arguments], cwd=tmp_path, capture_output=True, text=True)
+    assert result.returncode != 0 and "build_full.sh:" in result.stderr
+    assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.skipif(sys.platform != "linux", reason="build_full.sh needs Linux")
+def test_build_full_keeps_folders_it_did_not_make(tmp_path):
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out/precious").write_text("x")
+    result = subprocess.run([str(KERNEL / "build_full.sh"), "A", "work", "out"], cwd=tmp_path, capture_output=True, text=True)
+    assert result.returncode != 0 and "did not make" in result.stderr
+    assert (tmp_path / "out/precious").exists()
 
 
 def test_committed_baseline_holds_names_only():

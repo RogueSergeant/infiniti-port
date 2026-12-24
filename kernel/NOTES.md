@@ -13,6 +13,7 @@ For the independent reviewer. Nothing here has been started on a phone.
 | `check_flags.py` | Compares flag bits and SELinux types with the GrapheneOS release |
 | `check_config.py` | Checks address space, page table levels, page size, and that Kconfig kept every defconfig value |
 | `build.sh`, `fetch.py` | The core build that CI runs |
+| `build_full.sh`, `collect.py` | The whole LineageOS kernel with drivers, for the Linux PC. **Unproven** |
 | `baseline.py`, `baseline/` | Names-only lists taken from the stock 17.0.2.301 drivers |
 | `check_symbols.py` | Reports symbols stock drivers import that our build does not export |
 
@@ -93,6 +94,17 @@ CI runs `make` with Google's compiler, not Kleaf, because the full workspace is 
 - no vendor drivers are built
 
 It shows that the patches compile and link with the right compiler and give the right configuration. It does not produce a kernel for the phone. Modules are signed with a key made during each build, so `Image` hashes differ between runs. Neither the key nor the kernel is uploaded.
+
+## Full build
+
+`build_full.sh STAGE WORK_DIR OUT_DIR` runs the same Bazel command as LineageOS, using only the commits in `sources.json`. It has not yet produced a complete build. `--dry-run` checks the host, that every pinned commit can be downloaded, and that the patches apply. It says nothing about whether the drivers compile.
+
+Differences from LineageOS's own build:
+
+- projects are fetched by commit instead of with `repo`, and the project list Kleaf needs is written by `fetch.py`
+- stages B and C are committed locally with fixed details, so the version string is repeatable
+
+`collect.py` then writes the layout `scripts/check_modules.py` reads. It stops if a driver in a load list was not built, if any driver has a different version string, or if two export the same symbol. The merged `Module.symvers` is made from the kernel's list and the checksums inside each finished driver. That method was tried on the stock drivers: all 3,502 checksums they import from each other matched.
 
 ## Baselines
 
