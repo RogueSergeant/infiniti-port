@@ -249,8 +249,37 @@ def test_driver_that_something_needs_is_not_left_out(world, test_drivers, info, 
     assert not (world[0] / a.KERNEL).exists()
 
 
+def test_twin_driver_is_left_out(world, test_drivers):
+    """video.ko and msm_video.ko provide the same symbols, so a driver that needs them is served by the one that stays."""
+    (test_drivers / "modules/ufs.ko").write_bytes(driver(provides=["fake_symbol"]))
+    (test_drivers / "modules/touch.ko").write_bytes(driver("depends=ufs", needs=["fake_symbol"]))
+    assert run(world[1], world[0], test_drivers).returncode == 0
+
+
+@pytest.mark.parametrize("name, needs, stage", [
+    ("zram", "wifi", "system_dlkm: zram.ko"), ("ufs", "touch", "vendor_boot: ufs.ko"), ("touch", "wifi", "recovery: touch.ko"),
+    ("spare", "nowhere", "vendor_dlkm: spare.ko"), ("ufs", "zram", "vendor_boot: ufs.ko")])
+def test_driver_that_could_not_load_is_refused(world, kernel, name, needs, stage):
+    (kernel / f"modules/{name}.ko").write_bytes(driver(f"depends={needs}"))
+    refuse(world, f"{stage} needs {needs}", kernel)
+
+
+@pytest.mark.parametrize("needs", ["zram", "ufs", "touch", "spare"])
+def test_vendor_driver_may_need_anything_loaded_before_it(world, kernel, needs):
+    (kernel / "modules/net/wifi.ko").write_bytes(driver(f"depends={needs}"))
+    assert run(world[1], world[0], kernel).returncode == 0
+
+
+def test_vendor_driver_may_not_rely_on_a_recovery_driver(world, kernel):
+    (kernel / "modules/extra.ko").write_bytes(driver())
+    with (kernel / "modules.load.recovery").open("a") as f:
+        f.write("extra.ko\n")
+    (kernel / "modules/net/wifi.ko").write_bytes(driver("depends=extra"))
+    refuse(world, "vendor_dlkm: wifi.ko needs extra", kernel)
+
+
 def test_similar_names_are_not_a_conflict(world, test_drivers):
-    (test_drivers / "modules/spare.ko").write_bytes(driver("description=needs fake_test\0depends=fake_test2", ["fake_symbol2"]))
+    (test_drivers / "modules/spare.ko").write_bytes(driver("description=needs fake_test\0depends=", ["fake_symbol2"]))
     assert run(world[1], world[0], test_drivers).returncode == 0
 
 
@@ -288,7 +317,7 @@ def test_bad_exclude_line_is_refused(world, kernel, line):
 
 def test_exclude_list():
     excluded = a.read_excluded(ROOT / "device/exclude_drivers.txt")
-    assert len(excluded) == 25 and {n: p for n, p in excluded.items() if p} == {"ipclite_test.ko": "vendor_dlkm"}
+    assert len(excluded) == 26 and "msm_video.ko" not in excluded and {n: p for n, p in excluded.items() if p} == {"ipclite_test.ko": "vendor_dlkm"}
     assert "test-kit.ko" not in excluded, "OnePlus's charging driver needs it"
     common = ROOT / "device/patches/device/oneplus/sm8850-common/0001-graphene-base.patch"
     assert "\n-ipclite_test.ko\n" in common.read_text()
@@ -316,10 +345,17 @@ def test_no_stock_driver_needs_an_excluded_one():
 def test_real_drivers():
     files = {p.name: p for p in Path(os.environ["PORT_STOCK_DRIVERS"]).rglob("*.ko")}
     excluded = a.read_excluded(ROOT / "device/exclude_drivers.txt")
-    assert files.keys() - excluded.keys() == a.leave_out(files, {}, excluded).keys()
+    drivers = {n: a.read_driver(p) for n, p in files.items()}
+    assert files.keys() - excluded.keys() == a.leave_out(files, drivers, {}, excluded).keys()
     if "test-kit.ko" in files:
         with pytest.raises(a.ApplyError, match="oplus_chg_v2.ko needs test-kit.ko"):
-            a.leave_out(files, {}, {"test-kit.ko": None})
+            a.leave_out(files, drivers, {}, {"test-kit.ko": None})
+
+
+@pytest.mark.skipif(not os.environ.get("PORT_TREE"), reason="PORT_TREE must point to a source tree after apply.py")
+def test_vendor_list_loads_the_right_video_driver():
+    names = a.load_list(Path(os.environ["PORT_TREE"]) / a.COMMON / "modules.load")
+    assert "msm_video.ko" in names and "video.ko" not in names
 
 
 def test_kernel_folder_is_required(world):
