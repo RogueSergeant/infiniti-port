@@ -3,8 +3,8 @@ Subject: protobuf_vendorcompat: remove the 32-bit-only copies
 
 hardware/lineage/compat has modules with the same names and 64-bit files. Two modules cannot share a name.
 
-Origin: ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2, compat.py (Apache-2.0)
-Licence: Apache-2.0
+Origin: idea from ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2, port/compat.py (Apache-2.0)
+Licence: BSD (protobuf_vendorcompat/Android.bp)
 ---
 diff --git a/protobuf_vendorcompat/Android.bp b/protobuf_vendorcompat/Android.bp
 index dc9273e095c8adb8253d56171a3cfa05df7e7595..6335eda8e8aa6a5e5888af1b2af3fdce3ea7a400 100644

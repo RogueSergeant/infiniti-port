@@ -3,8 +3,8 @@ Subject: wlan: add this phone's Wi-Fi library as a choice
 
 GrapheneOS selects the Wi-Fi HAL library by chip name and only lists Pixel chips.
 
-Origin: ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2, compat.py (Apache-2.0)
-Licence: Apache-2.0 (Android.bp)
+Origin: ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2, port/compat.py (Apache-2.0)
+Licence: Apache-2.0, BSD and legacy_not_a_contribution (Android.bp)
 ---
 diff --git a/Android.bp b/Android.bp
 index 815591527e4632bea235156cff048dee97625614..b1c8f65f6467cfb01d90dccde31ea712758ab787 100644

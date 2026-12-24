@@ -1,0 +1,132 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: set OnePlus's options in a header; add missing standard headers; drop an empty stub that has the same name as a vendor library
+
+Origin: port/compat.py in ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2 (Apache-2.0), for all but
+  the options, which are ours
+Licence: ChargerListener.h: BSD-3-Clause; PalDefs.h and pal_client_wrapper.cpp: BSD-3-Clause and BSD-3-Clause-Clear;
+  the Android.bp files: no licence stated in the file
+---
+diff --git a/Android.bp b/Android.bp
+index 3e600d03089842459397e2675abe84ba8a2bd2c7..1e848c5e6ba3097ab41b21a5d74c2ce2812b2650 100644
+--- a/Android.bp
++++ b/Android.bp
+@@ -2,32 +2,6 @@ cc_library_headers {
+     name: "libarpal_headers",
+     vendor: true,
+ 
+-    export_cflags: select(soong_config_variable("qtiaudio", "extra_out_devices"), {
+-        any @ count: ["-DPAL_VENDOR_EXTRA_OUT_DEVICES=" + count],
+-        default: ["-DPAL_VENDOR_EXTRA_OUT_DEVICES=0"],
+-    }) + select(soong_config_variable("qtiaudio", "extra_in_devices"), {
+-        any @ count: ["-DPAL_VENDOR_EXTRA_IN_DEVICES=" + count],
+-        default: ["-DPAL_VENDOR_EXTRA_IN_DEVICES=0"],
+-    }) + select(soong_config_variable("qtiaudio", "extra_device_virtuals"), {
+-        any @ count: ["-DPAL_VENDOR_EXTRA_DEVICE_VIRTUALS=" + count],
+-        default: ["-DPAL_VENDOR_EXTRA_DEVICE_VIRTUALS=0"],
+-    }) + select(soong_config_variable("qtiaudio", "nonvirtual_stream_isinitialized"), {
+-        true: ["-DPAL_VENDOR_NONVIRTUAL_STREAM_ISINITIALIZED"],
+-        default: [],
+-    }) + select(soong_config_variable("qtiaudio", "no_stream_mixer_event_callback"), {
+-        true: ["-DPAL_VENDOR_NO_STREAM_MIXER_EVENT_CALLBACK"],
+-        default: [],
+-    }) + select(soong_config_variable("qtiaudio", "extra_stream_state_words"), {
+-        any @ count: ["-DPAL_VENDOR_EXTRA_STREAM_STATE_WORDS=" + count],
+-        default: ["-DPAL_VENDOR_EXTRA_STREAM_STATE_WORDS=0"],
+-    }) + select(soong_config_variable("qtiaudio", "stream_ecns_tag"), {
+-        true: ["-DPAL_VENDOR_STREAM_ECNS_TAG"],
+-        default: [],
+-    }) + select(soong_config_variable("qtiaudio", "payload_builder_custom_codec_format"), {
+-        true: ["-DPAL_VENDOR_PAYLOAD_BUILDER_CUSTOM_CODEC_FORMAT"],
+-        default: [],
+-    }),
+-
+     export_include_dirs: [
+         "context_manager/inc",
+         "device/inc",
+@@ -159,9 +133,6 @@ cc_library_shared {
+     ] + select(soong_config_variable("qtiaudio", "feature_ar_memlogger"), {
+         "true": ["libarmemlog"],
+         default: [],
+-    }) + select(soong_config_variable("ANDROID", "target_board_platform"), {
+-        "canoe": ["libPeripheralStateUtils"],
+-        default: [],
+     }),
+ }
+ 
+diff --git a/inc/PalDefs.h b/inc/PalDefs.h
+index ac77591d2d89589e26d23eaff8402f45042566b2..a02da71ee37260a76a0e25fd5c6c8b4d3dc6f1c2 100644
+--- a/inc/PalDefs.h
++++ b/inc/PalDefs.h
+@@ -42,6 +42,17 @@
+ #ifndef PAL_DEFS_H
+ #define PAL_DEFS_H
+ 
++// OnePlus's changes to the audio classes. They must match its libraries and the qtiaudio values in
++// device/oneplus/sm8850-common/common.mk. LineageOS passes them as export_cflags, which only its build has.
++#define PAL_VENDOR_EXTRA_OUT_DEVICES 1
++#define PAL_VENDOR_EXTRA_IN_DEVICES 1
++#define PAL_VENDOR_EXTRA_DEVICE_VIRTUALS 4
++#define PAL_VENDOR_EXTRA_STREAM_STATE_WORDS 1
++#define PAL_VENDOR_NONVIRTUAL_STREAM_ISINITIALIZED
++#define PAL_VENDOR_NO_STREAM_MIXER_EVENT_CALLBACK
++#define PAL_VENDOR_STREAM_ECNS_TAG
++#define PAL_VENDOR_PAYLOAD_BUILDER_CUSTOM_CODEC_FORMAT
++
+ #include <stdint.h>
+ #include <stdlib.h>
+ #include <stdbool.h>
+diff --git a/ipc/HwBinders/pal_ipc_client/src/pal_client_wrapper.cpp b/ipc/HwBinders/pal_ipc_client/src/pal_client_wrapper.cpp
+index 8dcf379c70ab63cd807342e11332bdc1b7df1083..b101bdcfc8fa8fa088addba4c30e785bad06df85 100644
+--- a/ipc/HwBinders/pal_ipc_client/src/pal_client_wrapper.cpp
++++ b/ipc/HwBinders/pal_ipc_client/src/pal_client_wrapper.cpp
+@@ -39,6 +39,7 @@
+ #include <hidl/MQDescriptor.h>
+ #include <hidl/Status.h>
+ #include <log/log.h>
++#include <mutex>
+ #include "PalApi.h"
+ #include "inc/PalCallback.h"
+ 
+diff --git a/peripheral_utils/Android.bp b/peripheral_utils/Android.bp
+index 8b3e99874b2be5ab1df7ecef17db21cf044c5ac7..76dd86e93ff32b650c9670c95e29803560454909 100644
+--- a/peripheral_utils/Android.bp
++++ b/peripheral_utils/Android.bp
+@@ -3,8 +3,3 @@ cc_library_headers {
+     vendor: true,
+     export_include_dirs: ["inc"],
+ }
+-
+-cc_library_shared {
+-    name: "libPeripheralStateUtils",
+-    vendor: true,
+-}
+diff --git a/session/SessionAR/Android.bp b/session/SessionAR/Android.bp
+index 087ce9347be5db45d16608ea3b44deae5133a79b..6167feeb3276e4b5097ced33902b9fd966c4b57e 100644
+--- a/session/SessionAR/Android.bp
++++ b/session/SessionAR/Android.bp
+@@ -63,8 +63,5 @@ cc_library_shared {
+         "liblx-osal",
+         "libtinyalsa",
+         "libtinycompress",
+-    ] + select(soong_config_variable("ANDROID", "target_board_platform"), {
+-        "canoe": ["libPeripheralStateUtils"],
+-        default: [],
+-    }),
++    ],
+ }
+diff --git a/utils/inc/ChargerListener.h b/utils/inc/ChargerListener.h
+index 22b4dac9da2cc3206495f7d051583e784910d36d..26e6bfa54eb351799d2bffb2b359e2996b171f97 100644
+--- a/utils/inc/ChargerListener.h
++++ b/utils/inc/ChargerListener.h
+@@ -35,8 +35,10 @@
+ #else
+ #include <fcntl.h>
+ #include <cstring>
+-#include <functional>
+ #endif
++#include <functional>
++#include <mutex>
++#include <thread>
+ 
+ #define MAX_EVENTS 3
+ 

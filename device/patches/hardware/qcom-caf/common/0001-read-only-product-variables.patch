@@ -1,7 +1,8 @@
 From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
 Subject: check namespaces instead of setting them; drop mkdir modules, which need Lineage Soong
 
-Licence: the same as the files it changes
+Origin: port/compat.py in ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2 (Apache-2.0)
+Licence: Android.bp: Apache-2.0; BoardConfigQcom.mk: no licence stated in the file
 ---
 diff --git a/Android.bp b/Android.bp
 index 6d39a3fcf16f3a45ace4ba7281e36d6a6a871811..033a3d7ce8447d1e148af40b9c635b651c0cbe5a 100644

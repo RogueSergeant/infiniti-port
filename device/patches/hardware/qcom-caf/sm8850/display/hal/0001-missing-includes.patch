@@ -1,7 +1,8 @@
 From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
 Subject: add missing standard headers
 
-Licence: the same as the files it changes
+Origin: port/compat.py in ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2 (Apache-2.0)
+Licence: BSD-3-Clause and BSD-3-Clause-Clear
 ---
 diff --git a/services/config/src/device_impl.h b/services/config/src/device_impl.h
 index dd0e53644859344f6ce0a1463c1f7b30f9e2c06c..b4c190fe604e99139e38ab2981f87ba8c933e3fb 100644

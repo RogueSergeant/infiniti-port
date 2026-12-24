@@ -5,7 +5,7 @@ The build rejects oplus-fwk and the Qualcomm telephony library in the boot class
 Rebased and extended with org.codeaurora.internal.
 
 Origin: LineageOS/android_build_soong 5cc559e90caf7f4992f9885b458cfb0d5823a32c
-Licence: Apache-2.0
+Licence: no licence stated in the file
 ---
 diff --git a/scripts/check_boot_jars/package_allowed_list.txt b/scripts/check_boot_jars/package_allowed_list.txt
 index d13678f50927722656c846b5b81c6dff651a0e55..6c7d11d4711c6be332f90365a7f1eb16347f314f 100644

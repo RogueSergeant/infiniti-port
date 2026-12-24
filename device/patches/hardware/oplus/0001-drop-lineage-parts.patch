@@ -1,7 +1,9 @@
 From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
 Subject: remove Lineage HAL dependencies, Google settings, unused rules and overlay values that do not fit
 
-Licence: the same as the files it changes
+Origin: idea from port/compat.py in ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2 (Apache-2.0), for oplus-fwk and the two Google settings
+Licence: Apache-2.0; FrameworksResCommon and TelephonyResCommon: BSD-3-Clause;
+  CarrierConfigResCommon and sepolicy/qti/vendor/file_contexts: no licence stated in the file
 ---
 diff --git a/aidl/touch/Android.bp b/aidl/touch/Android.bp
 index 6396caafcbdabb6bd8ef82a9153e99175a69881d..98e6bf208389b7e940e2fe2f1e85e00f90da6f64 100644

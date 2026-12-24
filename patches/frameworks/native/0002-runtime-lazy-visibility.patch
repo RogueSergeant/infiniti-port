@@ -3,7 +3,7 @@ Subject: libandroid_runtime_lazy: allow the infiniti vendor files to use it
 
 The Qualcomm connectivity library libCneAppJni.so links to it.
 
-Origin: ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2, compat.py (Apache-2.0)
+Origin: ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2, port/compat.py (Apache-2.0)
 Licence: Apache-2.0
 ---
 diff --git a/libs/android_runtime_lazy/Android.bp b/libs/android_runtime_lazy/Android.bp

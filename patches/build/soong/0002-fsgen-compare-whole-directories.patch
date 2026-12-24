@@ -2,9 +2,9 @@ From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
 Subject: fsgen: compare whole directory names
 
 A plain prefix test treats "etc/foo-bar" as part of "etc/foo". The same file already has the right test.
-The corvette port needed this on the same tag. Whether this phone hits it is not known until a build.
+This phone copies a file to vendor/firmware_mnt, which the prefix test takes for vendor/firmware.
 
-Origin: ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2, compat.py (Apache-2.0)
+Origin: ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2, port/compat.py (Apache-2.0)
 Licence: Apache-2.0
 ---
 diff --git a/fsgen/prebuilt_etc_modules_gen.go b/fsgen/prebuilt_etc_modules_gen.go

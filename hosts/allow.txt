@@ -25,6 +25,20 @@ iesnare.com
 iovation.com
 onfido.com
 jumio.com
+# Fraud and device checks, each with its reason. Blocking one can stop a sign-in or a payment.
+biocatch.com  # BioCatch, named in Virgin Money's privacy notice
+we-stats.com  # BioCatch's servers. Barclays customers reported failed logins when it was blocked
+siftscience.com  # Sift, fraud scoring. Its app and web code reports here
+sift.com  # Sift's current domain. Not sift.co, which is an advertising company
+hexagon-analytics.com  # Sift. The site's certificate is issued to Sift Science, Inc.
+forter.com  # Forter, payment fraud checks. Partner instructions require *.forter.com
+riskified.com  # Riskified, payment fraud checks. Its beacon identifies the device
+datadome.co  # DataDome, tells people from bots at sign-in
+px-cloud.net  # HUMAN (formerly PerimeterX), tells people from bots at sign-in
+fpjs.io  # Fingerprint, recognises a returning device
+fpjscdn.net  # Fingerprint, serves its code
+securedtouch.com  # SecuredTouch, now Ping Identity, checks behaviour at sign-in
+b.stats.paypal.com  # PayPal's fraud check. PayPal tells shops to allow it
 
 # UK mobile networks, including Wi-Fi calling (3gppnetwork.org), SIM setup and customer apps
 3gppnetwork.org

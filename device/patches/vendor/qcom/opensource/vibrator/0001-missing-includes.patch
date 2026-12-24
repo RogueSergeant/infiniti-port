@@ -1,7 +1,8 @@
 From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
 Subject: add missing standard headers
 
-Licence: the same as the files it changes
+Origin: port/compat.py in ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2 (Apache-2.0)
+Licence: BSD-3-Clause and BSD-3-Clause-Clear
 ---
 diff --git a/aidl/VibratorSelector/VibratorSelector.h b/aidl/VibratorSelector/VibratorSelector.h
 index 3076c444be6c6080ab0b7e3650c85b0cb3520d91..9aacc5b2658bb5acb04937d9af9fb20abd342e9f 100644

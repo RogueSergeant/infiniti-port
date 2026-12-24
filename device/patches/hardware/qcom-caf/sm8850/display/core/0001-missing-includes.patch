@@ -1,7 +1,8 @@
 From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
 Subject: add a missing standard header
 
-Licence: the same as the files it changes
+Origin: idea from port/compat.py in ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2 (Apache-2.0)
+Licence: BSD-3-Clause and BSD-3-Clause-Clear
 ---
 diff --git a/sdmclient/cpuhint.h b/sdmclient/cpuhint.h
 index 25e4412ff4e7f8ccfd69b2e176b2d403ba0bf97b..365b406b54d8659fed7ab24ff7f209a69172f61f 100644

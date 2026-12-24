@@ -6,7 +6,7 @@ Each patch applies exactly to tag 2026121600 (`pins.txt`), and its header gives 
 |---|---|
 | `bionic` | An audio recording library links to `libstdc++_vendor.so` |
 | `build/soong` 1 | OnePlus and Qualcomm classes in the boot classpath are otherwise refused |
-| `build/soong` 2 | Taken from the corvette port, which needed it on this tag. Not confirmed for this phone |
+| `build/soong` 2 | A file for `vendor/firmware_mnt` is otherwise treated as belonging to `vendor/firmware` |
 | `frameworks/native` 1 | The video calling library imports a constructor GrapheneOS no longer has |
 | `frameworks/native` 2 | A Qualcomm connectivity library may not link to `libandroid_runtime_lazy` otherwise |
 | `hardware/qcom/wlan` | Selects this phone's Wi-Fi library |
