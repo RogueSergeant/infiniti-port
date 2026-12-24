@@ -10,6 +10,7 @@ fail() { echo "$*" >&2; exit 1; }
 
 [[ -n ${KEY_PASSPHRASE:-} ]] || { read -rsp "Key passphrase: " KEY_PASSPHRASE; echo; }
 export KEY_PASSPHRASE
+exec < /dev/null # see make_keys.sh
 while read -r sum file; do
   file=${file#\*}
   [[ -f $file && $(openssl dgst -sha256 -r "$file" | cut -d' ' -f1) == "$sum" ]] || fail "$file is missing or damaged"

@@ -30,6 +30,7 @@ if [[ -z ${KEY_PASSPHRASE:-} ]]; then
 fi
 ((${#KEY_PASSPHRASE} >= 16)) || { echo "Use at least 16 characters" >&2; exit 1; }
 export KEY_PASSPHRASE
+exec < /dev/null # OpenSSL 4 looks at the keyboard input even when it has the passphrase, and can fail there
 
 mkdir -p "$(dirname "$keys")"
 part=$(mktemp -d "$keys.unfinished.XXXXXX")

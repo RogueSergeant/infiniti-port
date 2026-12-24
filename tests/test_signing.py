@@ -1,6 +1,7 @@
 import os
 import resource
 import shutil
+import socket
 import subprocess
 import tempfile
 import time
@@ -514,3 +515,21 @@ exec {real} "$@"
     result = script("make_keys.sh", tmp_path / "new", work, **env)
     assert result.returncode != 0 and "nfc does not match its certificate" in result.stderr and "No keys were kept" in result.stderr
     assert not (tmp_path / "new").exists()
+
+
+def test_keys_work_without_a_keyboard(tmp_path, work):
+    """OpenSSL 4.1.1 looks at the keyboard input even when it has the passphrase, and fails if that is a socket."""
+    ours, theirs = socket.socketpair()
+    with ours, theirs:
+        for command, *args in (["make_keys.sh", tmp_path / "new", work], ["check_keys.sh", tmp_path / "new"]):
+            result = subprocess.run(["bash", rf.ROOT / "scripts" / command, *args], stdin=theirs, capture_output=True, text=True, timeout=300,
+                                    env={**os.environ, "KEY_PASSPHRASE": rf.PASSPHRASE}, start_new_session=True)
+            assert result.returncode == 0, result.stderr
+
+
+def test_a_typed_passphrase_still_works(tmp_path, work):
+    typed = f"{rf.PASSPHRASE}\n" * 2
+    env = {k: v for k, v in os.environ.items() if k != "KEY_PASSPHRASE"}
+    for command, *args in (["make_keys.sh", tmp_path / "new", work], ["check_keys.sh", tmp_path / "new"]):
+        result = subprocess.run(["bash", rf.ROOT / "scripts" / command, *args], input=typed, capture_output=True, text=True, timeout=300, env=env)
+        assert result.returncode == 0, result.stderr
