@@ -1,0 +1,28 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: leave out all partition firmware
+
+The vendor list would add 41 partitions, abl and xbl among them, to every update. This also applies to plain
+LineageOS at the same commit: device/apply.py --firmware-only.
+
+Licence: Apache-2.0
+---
+diff --git a/BoardConfig.mk b/BoardConfig.mk
+index 7ce8840192b2d3523c9a6e3f3f90958a591f839f..f95243666a4e087f1561df522ad994bdaaffa2eb 100644
+--- a/BoardConfig.mk
++++ b/BoardConfig.mk
+@@ -29,5 +29,13 @@ TARGET_VENDOR_PROP += $(DEVICE_PATH)/properties/vendor.prop
+ TARGET_RECOVERY_DENSITY := xxhdpi
+ TARGET_RECOVERY_UI_MARGIN_HEIGHT := 103
+ 
+-# Include the proprietary files BoardConfig.
+-include vendor/oneplus/infiniti/BoardConfigVendor.mk
++# No firmware. Every partition in an update must be one this build creates.
++INFINITI_BUILT_PARTITIONS := \
++    boot dtbo init_boot odm product pvmfw recovery system system_dlkm system_ext \
++    vbmeta vbmeta_system vbmeta_vendor vendor vendor_boot vendor_dlkm
++ifneq ($(filter-out $(INFINITI_BUILT_PARTITIONS),$(AB_OTA_PARTITIONS)),)
++$(error Firmware must not be packaged: $(filter-out $(INFINITI_BUILT_PARTITIONS),$(AB_OTA_PARTITIONS)))
++endif
++ifneq ($(wildcard vendor/oneplus/infiniti/radio vendor/oneplus/infiniti/Android.mk),)
++$(error The firmware in vendor/oneplus/infiniti must be deleted first)
++endif

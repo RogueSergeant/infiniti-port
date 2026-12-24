@@ -161,6 +161,20 @@ def test_patch_that_does_not_fit_exactly_changes_nothing(world, old, new):
     assert refuse(world, "do not apply exactly")
 
 
+def test_second_patch_may_change_the_same_file(world):
+    top, port = world
+    repo = top / "device/x"
+    first = (port / "device/patches/device/x/0001-b.patch").read_text()
+    subprocess.run(["git", "-C", repo, "apply"], input=first, check=True, text=True)
+    git(repo, "add", "-A")
+    (repo / "x.mk").write_text((repo / "x.mk").read_text().replace("line 4\n", "line four\n"))
+    (port / "device/patches/device/x/0002-c.patch").write_text("From: x\n---\n" + git(repo, "diff"))
+    git(repo, "reset", "-q", "--hard")
+    assert run(port, "--patches-only", top).returncode == 0
+    text = (repo / "x.mk").read_text()
+    assert "line 3\n" not in text and "line four\n" in text
+
+
 def test_missing_firmware_folder_is_reported(world):
     (world[1] / "device/remove.txt").write_text("device/x nothing\n")
     assert refuse(world, "not there")
@@ -197,7 +211,7 @@ def test_kernel_folder_is_required(world):
 
 def test_project_files_are_consistent():
     work = a.plan(ROOT)
-    assert "vendor/oneplus/infiniti" in work and "radio" in a.removals(ROOT)["vendor/oneplus/infiniti"]
+    assert "vendor/oneplus/infiniti" in work and set(a.FIRMWARE) <= set(a.removals(ROOT)[a.FIRMWARE_REPO])
     added = [line for p in (ROOT / "device/patches").rglob("*.patch") for line in p.read_text().splitlines()
              if line.startswith("+") and not line.startswith("+++")]
     text = "\n".join(added)
@@ -207,20 +221,87 @@ def test_project_files_are_consistent():
         assert head.startswith("From") and "Subject:" in head and "Licence:" in head and "Origin:" in head, patch
 
 
+BUILT = set("boot dtbo init_boot odm product pvmfw recovery system system_dlkm system_ext vbmeta vbmeta_system "
+            "vbmeta_vendor vendor vendor_boot vendor_dlkm".split())
+
+
+def firmware_check():
+    """The part of our firmware patch that stops a build, as a makefile."""
+    repo, name = a.FIRMWARE_PATCH
+    text = (ROOT / "device/patches" / repo / name).read_text()
+    assert "\n-include vendor/oneplus/infiniti/BoardConfigVendor.mk\n" in text
+    return "".join(x[1:] + "\n" for x in text.splitlines() if x.startswith("+") and not x.startswith("+++"))
+
+
+def run_check(folder, partitions):
+    (folder / "t.mk").write_text(f"AB_OTA_PARTITIONS := {' '.join(partitions)}\n{firmware_check()}all: ; @:\n")
+    return subprocess.run(["make", "-f", "t.mk"], cwd=folder, capture_output=True, text=True)
+
+
+def test_only_built_partitions_can_be_in_an_update(tmp_path):
+    assert run_check(tmp_path, sorted(BUILT)).returncode == 0
+    for name in ("abl", "xbl", "xbl_config", "modem", "engineering_cdt", "tz", "vendor_boot_a"):
+        done = run_check(tmp_path, [*sorted(BUILT), name])
+        assert done.returncode and f"Firmware must not be packaged: {name}" in done.stderr
+
+
+@pytest.mark.parametrize("name", ["radio/abl.img", "Android.mk"])
+def test_leftover_firmware_files_stop_the_build(tmp_path, name):
+    path = tmp_path / "vendor/oneplus/infiniti" / name
+    path.parent.mkdir(parents=True)
+    path.write_text("x")
+    assert "must be deleted first" in run_check(tmp_path, BUILT).stderr
+
+
+def test_no_patch_adds_firmware_back():
+    for patch in (ROOT / "device/patches").rglob("*.patch"):
+        for line in patch.read_text().splitlines():
+            if line.startswith("+"):
+                assert "add-radio-file" not in line and "BoardConfigVendor" not in line and "AB_OTA_PARTITIONS +" not in line
+    overlay = [p.name for p in (ROOT / "device/overlay").rglob("*") if p.is_file()]
+    assert overlay == ["Android.bp"]
+
+
+def test_firmware_only_on_plain_lineageos(tmp_path):
+    """The real patch on a tree with nothing of ours, then a second run."""
+    top, port = tmp_path / "lineage", tmp_path / "port"
+    repo, name = a.FIRMWARE_PATCH
+    original = [x[1:] for x in (ROOT / "device/patches" / repo / name).read_text().split("\n@@")[1].splitlines()[1:]
+                if x[:1] in (" ", "-")]
+    start = 33 - len(original)
+    first = make_repo(top / repo, {"BoardConfig.mk": "".join(f"# {i}\n" for i in range(start)) + "\n".join(original) + "\n", "other.mk": "x"})
+    second = make_repo(top / a.FIRMWARE_REPO, {"radio/abl.img": "x", "Android.mk": "x", "BoardConfigVendor.mk": "x", "infiniti-vendor.mk": "x"})
+    for part in ("device", "patches", "manifest"):
+        shutil.copytree(ROOT / part, port / part)
+    text = (port / "manifest/infiniti.xml").read_text()
+    for path, commit in ((repo, first), (a.FIRMWARE_REPO, second)):
+        text = text.replace(a.pins(ROOT)[path], commit)
+    (port / "manifest/infiniti.xml").write_text(text)
+    for _ in range(2):
+        done = run(port, "--firmware-only", top)
+        assert done.returncode == 0, done.stderr
+        assert "INFINITI_BUILT_PARTITIONS" in (top / repo / "BoardConfig.mk").read_text()
+        assert [p.name for p in (top / a.FIRMWARE_REPO).iterdir() if p.name != ".git"] == ["infiniti-vendor.mk"]
+        assert sorted(p.name for p in top.iterdir()) == [a.STATE, "device", "vendor"]
+
+
 @pytest.mark.skipif(not os.environ.get("PORT_TREE"), reason="PORT_TREE must point to a source tree after apply.py")
 def test_real_product_makefiles(tmp_path):
     """Needs only the added repositories. Checks the variables that decide what is built."""
     top = Path(os.environ["PORT_TREE"])
     (tmp_path / "key").write_text("")
+    for place in ("system_dlkm", "vendor_dlkm", "vendor_ramdisk"):
+        (tmp_path / place).mkdir()
+        (tmp_path / place / "a.ko").write_text("")
+    (tmp_path / "modules.load.system_dlkm").write_text("a.ko\n")
 
     def make(*args):
-        return subprocess.run(["make", "-f", ROOT / "device/lint_product.mk", *args], cwd=top, capture_output=True, text=True)
+        return subprocess.run(["make", "-f", ROOT / "device/lint_product.mk", f"INFINITI_KERNEL_DIR={tmp_path}", *args], cwd=top, capture_output=True, text=True)
     done = make(f"INFINITI_AVB_KEY={tmp_path / 'key'}")
     assert done.returncode == 0, done.stderr
     values = dict(x.split("=", 1) for x in done.stdout.splitlines() if "=" in x)
     partitions = set(values["AB_OTA_PARTITIONS"].split())
-    assert partitions == set("boot dtbo init_boot odm product pvmfw recovery system system_dlkm system_ext vbmeta vbmeta_system "
-                             "vbmeta_vendor vendor vendor_boot vendor_dlkm".split())
+    assert partitions == BUILT
     assert "BOARD_AVB_MAKE_VBMETA_IMAGE_ARGS" not in values and "TARGET_2ND_ARCH" not in values
     packages = {x[4:].strip() for x in done.stdout.splitlines() if x.startswith("PKG ")}
     assert not {p for p in packages if any(w in p.lower() for w in ("wfd", "trustedui", "euicc", "qcc_", "lineage", "ifaa"))}

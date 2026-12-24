@@ -2,6 +2,7 @@
 
 apply.py SOURCE_TREE KERNEL_DIR
 apply.py --patches-only SOURCE_TREE
+apply.py --firmware-only SOURCE_TREE   only leave out the partition firmware; also for plain LineageOS
 
 Each patched repository must be at its pinned commit and either untouched or exactly as an earlier run left it.
 Patches must apply without fuzz or moved lines. KERNEL_DIR holds:
@@ -20,6 +21,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+FIRMWARE_REPO, FIRMWARE = "vendor/oneplus/infiniti", ("Android.mk", "BoardConfigVendor.mk", "radio")
+FIRMWARE_PATCH = "device/oneplus/infiniti", "0001-no-firmware.patch"
 KERNEL = "vendor/oneplus/infiniti-kernel"
 HEADERS = "vendor/oneplus/infiniti-kernel-headers"
 STATE = ".infiniti-applied.json"
@@ -107,13 +110,18 @@ def check_repo(repo, pin, applied):
     raise ApplyError(f"{repo}: has changes that are not from this script")
 
 
+def apply(repo, patches, *options):
+    """As one stream, so that a later patch may change a file that an earlier one changed."""
+    return subprocess.run(["git", "-C", str(repo), "apply", *options], input="".join(p.read_text() for p in patches),
+                          capture_output=True, text=True)
+
+
 def check_patches(repo, patches, removed):
     absent = [n for n in removed if not os.path.lexists(repo / n)]
     if absent:
         raise ApplyError(f"{repo}: listed for removal but not there: {absent}")
     if patches:
-        run = subprocess.run(["git", "-C", str(repo), "apply", "--check", "--verbose", *map(str, patches)],
-                             capture_output=True, text=True)
+        run = apply(repo, patches, "--check", "--verbose")
         if run.returncode or "(offset" in run.stderr or "with fuzz" in run.stderr:
             raise ApplyError(f"{repo}: patches do not apply exactly: {run.stderr.strip()}")
 
@@ -126,7 +134,18 @@ def patch_repo(repo, patches, removed):
         else:
             path.unlink()
     if patches:
-        git(repo, "apply", "--whitespace=nowarn", *map(str, patches))
+        run = apply(repo, patches, "--whitespace=nowarn")
+        if run.returncode:
+            raise ApplyError(f"{repo}: {run.stderr.strip()}")
+
+
+def firmware_plan(port):
+    """The part of the plan that removes firmware, and nothing else."""
+    repo, name = FIRMWARE_PATCH
+    absent = set(FIRMWARE) - set(removals(port).get(FIRMWARE_REPO, []))
+    if absent:
+        raise ApplyError(f"device/remove.txt does not list the firmware: {sorted(absent)}")
+    return {repo: [port / "device/patches" / repo / name], FIRMWARE_REPO: []}, {FIRMWARE_REPO: list(FIRMWARE)}
 
 
 def make_hosts(top, port):
@@ -140,11 +159,11 @@ def make_hosts(top, port):
         return target.read_text()
 
 
-def patch_all(top, port):
+def patch_all(top, port, firmware_only=False):
     state = top / STATE
     applied = json.loads(state.read_text()) if state.exists() else {}
-    known, removed = pins(port), removals(port)
-    work = plan(port)
+    known = pins(port)
+    work, removed = firmware_plan(port) if firmware_only else (plan(port), removals(port))
     missing = [r for r in work if not (top / r).is_dir()]
     if missing:
         raise ApplyError(f"missing repositories: {missing}")
@@ -156,7 +175,7 @@ def patch_all(top, port):
             git(top / repo, "clean", "-ffdxq")
     for repo, patches in work.items():
         check_patches(top / repo, patches, removed.get(repo, []))
-    hosts = make_hosts(top, port)
+    hosts = make_hosts(top, port) if HOSTS_REPO in work else None
     result = {}
     for repo, patches in work.items():
         patch_repo(top / repo, patches, removed.get(repo, []))
@@ -254,16 +273,19 @@ def make_avb_key(top):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--patches-only", action="store_true")
+    parser.add_argument("--firmware-only", action="store_true")
     parser.add_argument("source", type=Path)
     parser.add_argument("kernel", type=Path, nargs="?")
     args = parser.parse_args(argv)
-    if not args.patches_only and not args.kernel:
+    partial = args.patches_only or args.firmware_only
+    if not partial and not args.kernel:
         parser.error("KERNEL_DIR is needed")
     top = args.source.resolve()
     try:
-        count = patch_all(top, HERE.parent)
-        copy_overlay(top, HERE.parent)
-        if not args.patches_only:
+        count = patch_all(top, HERE.parent, args.firmware_only)
+        if not args.firmware_only:
+            copy_overlay(top, HERE.parent)
+        if not partial:
             import_kernel(top, args.kernel.resolve())
             import_headers(top, args.kernel.resolve() / "include")
             make_avb_key(top)

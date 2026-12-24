@@ -1,5 +1,6 @@
 # Read the product and board makefiles without an Android build, to catch syntax errors and missing files.
 # Run from the source tree: make -f lint_product.mk INFINITI_AVB_KEY=any-existing-file
+# It also needs the kernel folder that apply.py makes, or INFINITI_KERNEL_DIR=another-one.
 # SPDX-License-Identifier: Apache-2.0
 TARGET_COPY_OUT_VENDOR := vendor
 TARGET_COPY_OUT_ODM := odm

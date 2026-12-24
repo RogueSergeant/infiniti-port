@@ -1,5 +1,5 @@
 From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
-Subject: own EU product, no Lineage or eSIM parts, no firmware
+Subject: own EU product, no Lineage or eSIM parts
 
 Licence: the same as the files it changes
 ---
@@ -14,7 +14,7 @@ index 3d504521aeee3a90de5086dce640e7975b69112b..1e55e3434a2ba4a8c2829df92e6c18ac
 -    $(LOCAL_DIR)/lineage_infiniti.mk
 +    $(LOCAL_DIR)/infiniti.mk
 diff --git a/BoardConfig.mk b/BoardConfig.mk
-index 7ce8840192b2d3523c9a6e3f3f90958a591f839f..c914f4eaed60cd43322aa21f028a0d6648cbce58 100644
+index f95243666a4e087f1561df522ad994bdaaffa2eb..f46f903286545129f7c7dd7d0cc7b2f36fd46fb1 100644
 --- a/BoardConfig.mk
 +++ b/BoardConfig.mk
 @@ -11,15 +11,9 @@ include device/oneplus/sm8850-common/BoardConfigCommon.mk
@@ -33,21 +33,15 @@ index 7ce8840192b2d3523c9a6e3f3f90958a591f839f..c914f4eaed60cd43322aa21f028a0d66
  # Properties
  TARGET_ODM_PROP += $(DEVICE_PATH)/properties/odm.prop
  TARGET_SYSTEM_EXT_PROP += $(DEVICE_PATH)/properties/system_ext.prop
-@@ -29,5 +23,12 @@ TARGET_VENDOR_PROP += $(DEVICE_PATH)/properties/vendor.prop
+@@ -29,6 +23,8 @@ TARGET_VENDOR_PROP += $(DEVICE_PATH)/properties/vendor.prop
  TARGET_RECOVERY_DENSITY := xxhdpi
  TARGET_RECOVERY_UI_MARGIN_HEIGHT := 103
  
--# Include the proprietary files BoardConfig.
--include vendor/oneplus/infiniti/BoardConfigVendor.mk
 +include hardware/qcom-caf/common/BoardConfigQcom.mk
 +
-+# No firmware. Every partition in an update must be one this build creates.
-+INFINITI_BUILT_PARTITIONS := \
-+    boot dtbo init_boot odm product pvmfw recovery system system_dlkm system_ext \
-+    vbmeta vbmeta_system vbmeta_vendor vendor vendor_boot vendor_dlkm
-+ifneq ($(filter-out $(INFINITI_BUILT_PARTITIONS),$(AB_OTA_PARTITIONS)),)
-+$(error Firmware must not be packaged: $(filter-out $(INFINITI_BUILT_PARTITIONS),$(AB_OTA_PARTITIONS)))
-+endif
+ # No firmware. Every partition in an update must be one this build creates.
+ INFINITI_BUILT_PARTITIONS := \
+     boot dtbo init_boot odm product pvmfw recovery system system_dlkm system_ext \
 diff --git a/device.mk b/device.mk
 index 217b69dfd103cd79831b0b6da01e50f5b69cfd48..f57b505a787ab9583a47094771b523c90a28b441 100644
 --- a/device.mk
