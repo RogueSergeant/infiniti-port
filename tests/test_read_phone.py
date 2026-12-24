@@ -105,6 +105,8 @@ def test_old_firmware_in_the_other_slot(phone, capsys):
     ("xbl_config_b", None, "xbl_config_b could not be read"), ("tz_a", None, "tz_a could not be read"),
     ("abl_b", b"old", "slot b: abl is not 17.0.2.301"), ("modem_a", b"old", "slot a: modem is not 17.0.2.301"),
     ("xbl_config_b", b"junk" * 200, "slot b: downgrade number could not be read"),
+    ("xbl_config_b", xbl_config(0)[:60], "slot b: downgrade number could not be read"),
+    ("xbl_config_a", xbl_config(0)[:130], "slot a: downgrade number could not be read"),
 ])
 def test_first_install_must_not_start(phone, name, data, text):
     path = phone.blocks / name
@@ -132,6 +134,25 @@ def test_rooted_startup_image_does_not_matter(phone, capsys):
 def test_real_firmware_layout_is_understood():
     assert read_phone.rollback_index(xbl_config(5)) == 5
     assert read_phone.rollback_index(b"nothing useful") is None
+
+
+def test_cut_or_damaged_firmware_is_unknown_not_a_crash():
+    whole = xbl_config(5)
+    end = 120 + 40 + 24 + 12  # where the number itself ends
+    assert read_phone.rollback_index(whole[:end]) == 5
+    for size in range(end):
+        assert read_phone.rollback_index(whole[:size]) is None, size
+    huge = b"\xff" * 8
+    for at in (32, 72):  # where the table starts, and where the signed part starts
+        assert read_phone.rollback_index(whole[:at] + huge + whole[at + 8:]) is None
+
+
+@pytest.mark.skipif("STOCK_IMAGES" not in os.environ, reason="STOCK_IMAGES must point to OnePlus's images")
+def test_real_firmware_cut_short():
+    whole = (rf.pathlib.Path(os.environ["STOCK_IMAGES"]) / "xbl_config.img").read_bytes()
+    assert read_phone.rollback_index(whole) == 0
+    for size in (20, 60, 100, 5000):
+        assert read_phone.rollback_index(whole[:size]) is None
 
 
 @pytest.mark.parametrize("name,body,text", [

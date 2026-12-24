@@ -6,10 +6,12 @@
 
 **Have OnePlus's own updater install the full 17.0.2.301 package again, then install ours as a normal update.** OnePlus's updater writes to the slot not in use, so afterwards both slots should have the same firmware.
 
-1. Run the [one-time phone check](phone-check.md). If B already matches 17.0.2.301, skip to step 4.
+1. Run the [one-time phone check](phone-check.md). If B already matches 17.0.2.301, skip to step 6.
 2. 📱 Reinstall 17.0.2.301 with OxygenOS's **Local install**. Let it finish and restart from the phone's own button. This normally keeps your data, but take the full backup first. It also removes root.
-3. 📱 Run the phone check again. It must say `Slot check passed`: all 41 firmware partitions match in **both** slots, and the target slot is not older.
-4. Install our build as an update package, as [install-day.md](install-day.md) describes.
+3. 📱 **Put root back, only for the repeat check.** This needs its own approval. Start the saved rooted 17.0.2.301 kernel once with `fastboot boot`, which writes nothing to the phone, and allow root for the shell. The phone will be running from slot B by then, and this has not been tried there. If it does not work, stop and discuss it. Do not write the rooted kernel instead without a new approval.
+4. 📱 Run the phone check again. It must say `Slot check passed`: all 41 firmware partitions match in **both** slots, and the target slot is not older.
+5. 📱 Restart normally. That removes the temporary root, ready for the bank test.
+6. Install our build as an update package, as [install-day.md](install-day.md) describes.
 
 **This needs your approval,** because OnePlus's updater writes `abl` and `xbl` to slot B, as every OxygenOS update does. We still never write them ourselves.
 

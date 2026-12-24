@@ -52,7 +52,14 @@ def phone_script(blocks="/dev/block/by-name"):
 
 
 def rollback_index(data):
-    """Anti-rollback number that Qualcomm firmware carries in its signed hash segment."""
+    """Anti-rollback number that Qualcomm firmware carries in its signed hash segment. None if it cannot be read."""
+    try:
+        return find_rollback_index(data)
+    except (struct.error, OverflowError):
+        return None
+
+
+def find_rollback_index(data):
     if data[:5] != b"\x7fELF\x02":
         return None
     start, count = struct.unpack_from("<Q", data, 32)[0], struct.unpack_from("<H", data, 56)[0]
