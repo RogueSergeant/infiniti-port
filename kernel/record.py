@@ -59,7 +59,7 @@ def imports(dist, out, modules):
 
 
 def symbols(dist, out, modules):
-    lines, problems = collect.merge_symbols(dist, modules)
+    lines, problems = collect.merge_symbols(dist, {n: d for n, d in modules.items() if n not in collect.LEFT_OUT})
     baseline.write(out / "Module.symvers", lines)
     if problems:
         raise ValueError("; ".join(problems))

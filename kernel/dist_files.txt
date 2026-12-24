@@ -540,7 +540,6 @@ qti-glink-adc.ko
 qti-ocp-notifier.ko
 qti-regmap-debugfs.ko
 qti_amoled_ecm.ko
-qti_battery_charger.ko
 qti_battery_debug.ko
 qti_btl.ko
 qti_cpufreq_cdev.ko
@@ -680,6 +679,7 @@ vendor_dlkm.img
 vendor_dlkm.modules.blocklist
 vendor_dlkm.modules.load
 vendor_dlkm.modules.unprotectedlist
+video.ko
 videocc-canoe.ko
 videocc-chora.ko
 virtio_balloon.ko

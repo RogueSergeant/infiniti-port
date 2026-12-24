@@ -457,11 +457,28 @@ def fill_dist(dist):
     return drivers
 
 
+def test_collect_leaves_out_the_spare_video_driver_only(dist):
+    (dist[0] / "msm_video.ko").write_bytes(built_module("msm_vidc_fw_dump", 5))
+    (dist[0] / "video.ko").write_bytes(built_module("msm_vidc_fw_dump", 5))
+    result = run_collect(dist)
+    assert result.returncode == 0, result.stderr
+    assert (run_record(dist) / "errors.txt").read_text() == ""
+    assert not (dist[-1] / "modules/video.ko").exists() and (dist[-1] / "modules/msm_video.ko").exists()
+    (dist[0] / "other.ko").write_bytes(built_module("msm_vidc_fw_dump", 5))
+    assert "exported by msm_video.ko and other.ko" in run_collect(dist).stderr
+
+
+def test_collect_stops_if_a_load_list_wants_a_left_out_driver(dist):
+    (dist[0] / "video.ko").write_bytes(built_module("from_video", 5))
+    (dist[1] / "modules.load.vendor_dlkm").write_text("video.ko\n")
+    assert "wants video.ko" in run_collect(dist).stderr
+
+
 def test_collect_a_full_size_build(dist):
     drivers = fill_dist(dist)
     result = run_collect(dist)
     assert result.returncode == 0, result.stderr
-    assert result.stdout == f"6.12.81-4k: {len(drivers)} drivers, {len(drivers) + 1} symbols\n"
+    assert result.stdout == f"6.12.81-4k: {len(drivers) - 1} drivers, {len(drivers)} symbols\n"
     assert len(drivers) == 640
 
 
@@ -481,7 +498,7 @@ def test_record_a_full_size_build(dist):
     assert {name for _, _, name in rows} == {*DIST_FILES, "vmlinux.symvers", "out_dir/.config"}
     size, digest, _ = next(r for r in rows if r[2] == "super.img")
     assert (int(size), digest) == (9, hashlib.sha256(b"super.img").hexdigest())
-    assert len((out / "Module.symvers").read_text().splitlines()) == 641
+    assert len((out / "Module.symvers").read_text().splitlines()) == 640
     assert len((out / "vermagic.txt").read_text().splitlines()) == 640
     assert "usr/include/linux/msm_ipa.h" in (out / "headers.txt").read_text().split()
 
@@ -574,6 +591,8 @@ def test_collect_fails_on_an_incomplete_build(dist, breakage):
 FAKE_BAZEL = """#!/usr/bin/env bash
 set -e
 for argument; do case $argument in --destdir=*) dist=${argument#*=} ;; --output_root=*) root=${argument#*=} ;; esac; done
+echo built >> "$FAKE_LOG"
+[ -z "$FAKE_CRASH" ] || exit 1
 cp -R "$FAKE_DIST" "$dist"
 rm "$dist/vmlinux.symvers"
 [ -z "$FAKE_BROKEN" ] || rm "$dist/a.ko"
@@ -581,8 +600,9 @@ mkdir -p "$root/x/sandbox/bin/common/kernel_aarch64"
 touch "$root/x/sandbox/bin/common/kernel_aarch64/vmlinux.symvers"
 for config in $FAKE_CONFIGS; do
   mkdir -p "$root/x/$config/bin/common/kernel_aarch64"
-  cp "$FAKE_DIST/vmlinux.symvers" "$root/x/$config/bin/common/kernel_aarch64/"
+  cp -f "$FAKE_DIST/vmlinux.symvers" "$root/x/$config/bin/common/kernel_aarch64/"
   [ "$config" != different ] || echo >> "$root/x/$config/bin/common/kernel_aarch64/vmlinux.symvers"
+  chmod a-w "$root/x/$config/bin/common/kernel_aarch64/vmlinux.symvers"
 done
 """
 FAKE_FETCH = """import os, pathlib, shutil, sys
@@ -600,10 +620,9 @@ elif mode == "manifest":
 """
 
 
-@pytest.mark.parametrize("configs, broken, error", [
-    ("arm64-fastbuild", "", ""), ("one two", "", ""), ("", "", "made no vmlinux.symvers"),
-    ("one different", "", "made different vmlinux.symvers"), ("one", "1", "wants a.ko, which was not built")])
-def test_build_full_whole_script_with_a_stand_in_for_bazel(dist, tmp_path, configs, broken, error):
+@pytest.fixture
+def full_build(dist, tmp_path):
+    """Run a copy of build_full.sh with stand-ins for Bazel and the downloads."""
     scripts = tmp_path / "kernel"
     scripts.mkdir()
     for name in ("build_full.sh", "collect.py", "baseline.py", "record.py", "dist_files.txt"):
@@ -612,10 +631,41 @@ def test_build_full_whole_script_with_a_stand_in_for_bazel(dist, tmp_path, confi
     (tmp_path / "bin").mkdir()
     (tmp_path / "bin/uname").write_text("#!/bin/sh\necho Linux x86_64\n")
     (tmp_path / "bin/uname").chmod(0o755)
-    env = {**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "FAKE_BAZEL": FAKE_BAZEL, "FAKE_CONFIGS": configs, "FAKE_BROKEN": broken,
-           "FAKE_DIST": str(dist[0]), "FAKE_LISTS": str(dist[1]), "FAKE_AUDIO": str(dist[2]), "TRIM": "0"}
+
+    def run(*options, stage="A", configs="one", broken="", crash=""):
+        env = {**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "FAKE_BAZEL": FAKE_BAZEL, "FAKE_CONFIGS": configs,
+               "FAKE_BROKEN": broken, "FAKE_CRASH": crash, "FAKE_LOG": str(tmp_path / "log"), "FAKE_DIST": str(dist[0]),
+               "FAKE_LISTS": str(dist[1]), "FAKE_AUDIO": str(dist[2]), "TRIM": "0"}
+        return subprocess.run([str(scripts / "build_full.sh"), stage, "work", "out", *options], cwd=tmp_path, env=env,
+                              capture_output=True, text=True)
+    return run
+
+
+def test_collect_option_finishes_a_failed_collection_without_building(full_build, dist, tmp_path):
+    assert full_build(broken="1").returncode != 0
+    shutil.copy(dist[0] / "a.ko", tmp_path / "work/dist")
     for _ in range(2):
-        result = subprocess.run([str(scripts / "build_full.sh"), "A", "work", "out"], cwd=tmp_path, env=env, capture_output=True, text=True)
+        result = full_build("--collect")
+        assert result.returncode == 0, result.stderr
+    assert (tmp_path / "out/kernel.release").read_text() == "6.12.81-4k\n"
+    assert (tmp_path / "log").read_text() == "built\n"
+
+
+def test_collect_option_refuses_without_a_finished_build_of_that_stage(full_build, tmp_path):
+    assert "no finished stage A build" in full_build("--collect").stderr
+    assert full_build().returncode == 0
+    assert "no finished stage B build" in full_build("--collect", stage="B").stderr
+    assert (tmp_path / "out/kernel.release").exists()
+    assert full_build(crash="1").returncode != 0
+    assert "no finished stage A build" in full_build("--collect").stderr
+
+
+@pytest.mark.parametrize("configs, broken, error", [
+    ("arm64-fastbuild", "", ""), ("one two", "", ""), ("", "", "made no vmlinux.symvers"),
+    ("one different", "", "made different vmlinux.symvers"), ("one", "1", "wants a.ko, which was not built")])
+def test_build_full_whole_script_with_a_stand_in_for_bazel(full_build, tmp_path, configs, broken, error):
+    for _ in range(2):
+        result = full_build(configs=configs, broken=broken)
         assert (result.returncode == 0) == (not error), result.stderr
         assert "super.img" in (tmp_path / "work/record/files.txt").read_text()
     if not error:
