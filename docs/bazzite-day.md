@@ -56,13 +56,17 @@ bash scripts/check_host.sh WORK_DIR
 
 This makes an Ubuntu 24.04 container for the build. It installs nothing on Bazzite itself. To remove it later, run `bash scripts/setup_container.sh --remove`.
 
+It always starts from the same Ubuntu image. The extra packages come from Ubuntu's servers and can be newer, so their versions are saved in `WORK_DIR/container-packages.txt`.
+
 Run everything below **inside the container**.
 
 ## 3. Get the source code and make the keys
 
+`KEYS_DIR` is the full path of the folder for your signing keys, such as `/var/home/YOUR_NAME/infiniti-keys`. It must be outside `WORK_DIR`. Do not write it with `~`, which means something else inside the container.
+
 ```
-bash scripts/build.sh --dry-run WORK_DIR ~/infiniti-keys
-bash scripts/build.sh --until sources WORK_DIR ~/infiniti-keys
+bash scripts/build.sh --dry-run WORK_DIR KEYS_DIR
+bash scripts/build.sh --until sources WORK_DIR KEYS_DIR
 ```
 
 The dry run must list nine stages with no errors. The second command downloads well over 100 GB.
@@ -72,7 +76,7 @@ Then follow [signing-keys.md](signing-keys.md) to create the keys **and make bot
 ## 4. Build
 
 ```
-bash scripts/build.sh WORK_DIR ~/infiniti-keys
+bash scripts/build.sh WORK_DIR KEYS_DIR
 ```
 
 | Stage | What it does | If it fails |
@@ -98,8 +102,8 @@ bash scripts/build.sh WORK_DIR ~/infiniti-keys
 This separate build is for the hardware and bank checks on install day. Do not download LineageOS's official installer instead: [it writes the bootloader](lineageos.md).
 
 ```
-bash scripts/build.sh --lineage --dry-run WORK_DIR ~/infiniti-keys
-bash scripts/build.sh --lineage WORK_DIR ~/infiniti-keys
+bash scripts/build.sh --lineage --dry-run WORK_DIR KEYS_DIR
+bash scripts/build.sh --lineage WORK_DIR KEYS_DIR
 ```
 
 | Stage | What it does |
@@ -107,7 +111,7 @@ bash scripts/build.sh --lineage WORK_DIR ~/infiniti-keys
 | `lineage-sources` | Downloads the exact versions used in LineageOS's 23 December 2026 build |
 | `lineage-system` | Removes the firmware, keeps verification on, and makes a `user` build ([why](lineageos.md)) |
 | `lineage-sign` | Signs with our keys, without a network |
-| `lineage-check` | Runs the same no-firmware, signature and startup-image checks as our own build |
+| `lineage-check` | Runs the same checks as our own build, except the ones that need our kernel build ([details](release-checks.md)) |
 
 It can run before or after our build, but not at the same time. The results are in `WORK_DIR/lineage-signed`. To free space afterwards, you can delete `WORK_DIR/lineage`, which holds only source code and build files.
 
@@ -116,9 +120,18 @@ If this build proves impractical, skip LineageOS. See the fallback in [lineageos
 ## 6. What you should have
 
 - `WORK_DIR/signed/ota.zip` (the installer), `images.zip` and `target_files.zip`
-- `WORK_DIR/report.json` with `"passed": true`
-- `WORK_DIR/lineage-signed/` with the same three files, if you built LineageOS
+- `WORK_DIR/report.json`
+- `WORK_DIR/lineage-signed/` with the same three files, and `WORK_DIR/lineage-report.json`, if you built LineageOS
+
+Confirm that the checks passed and that these are the files that were checked:
+
+```
+python3 scripts/check_report.py WORK_DIR/report.json WORK_DIR/signed
+python3 scripts/check_report.py WORK_DIR/lineage-report.json WORK_DIR/lineage-signed
+```
+
+Each must say `Every check passed`. If it says `Do not install`, do not use those files. Signing again deletes the old report, so run the checks again afterwards.
 
 Read `signed_by_their_own_maker` in the report. It should list only apps you recognise, such as GrapheneOS's own apps and Google's eSIM app.
 
-A pass means the files are complete, consistent and signed by us. **It does not mean the phone will start.**
+A pass means the files are complete, consistent and signed by us. **It does not mean the phone will start.** It also does not make this as safe as GrapheneOS on a Pixel: [most of its kernel protections are missing](../kernel/HARDENING.md).

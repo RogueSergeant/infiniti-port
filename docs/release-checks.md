@@ -6,8 +6,16 @@
 |---|---|
 | `check_modules.py` | Every expected driver is present, matches our kernel, and finds everything it needs. Every file named in a load list exists |
 | `check_avb.py` | Images fit their partitions, are signed with our key, match their recorded hashes, and have verification flags of 0 |
-| `check_system.py` | A `user` build with SELinux enforcing, no root tools, and no public test keys on apps or modules |
-| `check_ota.py` | The update is signed by us, its hashes match the checked images, and it contains only the 16 expected partitions, with no firmware |
+| `check_boot.py` | The kernel inside `boot`, and any in `recovery`, is exactly the one from stage C. No start option turns SELinux off |
+| `check_system.py` | A `user` build, in the system and in recovery. SELinux enforcing, in the readable and the compiled policy. No root or debugging tools, and no public test keys on apps, modules or the code inside modules |
+| `check_ota.py` | The update is signed by us, its hashes match the checked images, it contains only the 16 expected partitions with no firmware, and it cannot skip the anti-rollback check |
+| `check_images.py` | `images.zip`, which install day flashes from, holds exactly the checked images and nothing else |
+
+The report records the SHA-256 of `ota.zip`, `images.zip` and `target_files.zip`. `check_report.py` confirms that a report passed and belongs to the files you have. Signing deletes the old report first.
+
+**The LineageOS build** gets the same checks with two differences. Its kernel is not from our kernel stages, so its drivers are compared with each other and with the kernel version in `boot`. The larger memory layout is not required. A `userdebug` build may also have a short list of test-only SELinux exceptions.
+
+**Stages A and B** have the same driver checksums, so the driver check cannot tell them apart. The kernel check can, because it compares the whole kernel.
 
 `scripts/stock_baseline.json` holds the values from OxygenOS 17.0.2.301 (CPH2747) that these compare against.
 
@@ -16,7 +24,10 @@
 - **pvmfw:** the outer signature may use Android's public test key. This is the only exception allowed. It is printed and saved as `known_exceptions` in the report. See below.
 - **Assumed sizes:** the three `vbmeta` limits (64 KiB) are assumed and the `pvmfw` limit (1 MiB) is LineageOS's value. Neither was read from the phone.
 - **Driver order:** dependency order is not required, because OnePlus's own lists do not follow it either.
-- **Real files:** the update and startup-image checks were tried on OnePlus's files. No finished build of ours exists, so the whole set has run only on small made-up releases.
+- **Inside the images:** the system checks read the unpacked files that the images were made from. They do not open the finished system images.
+- **Test keys:** public test keys are recognised from a fixed list. Apps packed inside a module are covered only by the module's own signature.
+- **Kernel protections:** no check covers what our kernel lacks. See [kernel/HARDENING.md](../kernel/HARDENING.md).
+- **Real files:** the update, startup-image, start-option and SELinux checks were tried on OnePlus's files. No finished build of ours exists, so the whole set has run only on small made-up releases.
 - **Starting up:** no offline check can show that the phone starts, or that calls, cameras or banking apps work.
 
 ## pvmfw

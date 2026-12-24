@@ -6,15 +6,19 @@ There are nine app and update keys and one key (`avb.pem`) for the system images
 
 ## Create them (once, on the PC)
 
+Choose where the keys will live. The guides call this folder `KEYS_DIR`. Give its full path, such as `/var/home/YOUR_NAME/infiniti-keys`. It must be outside `WORK_DIR` and outside this project.
+
+**Do not use `~`.** Inside the build container, `~` means `WORK_DIR/home`, so the keys would end up among the build files. The scripts refuse that, including through links.
+
 Inside the build container, after the `sources` stage:
 
 ```
-bash scripts/make_keys.sh ~/infiniti-keys WORK_DIR/grapheneos/external/avb/avbtool.py
+bash scripts/make_keys.sh KEYS_DIR WORK_DIR
 ```
 
 - Choose a passphrase of at least 16 characters. Five or six random words is good.
-- The script never overwrites existing keys and never writes an unencrypted private key to disk.
-- Keep the folder outside this project and outside the build folder. `sign.sh` refuses otherwise.
+- The script never overwrites existing keys. It unlocks them only in memory.
+- It refuses to make keys if the protection described under "How signing works" is missing.
 
 ## Back them up straight away
 
@@ -26,14 +30,23 @@ bash scripts/make_keys.sh ~/infiniti-keys WORK_DIR/grapheneos/external/avb/avbto
 
 ## Restore them
 
-1. Copy the folder from a stick to `~/infiniti-keys`.
-2. Run `chmod 700 ~/infiniti-keys`, then `check_keys.sh` on it.
+1. Copy the folder from a stick to `KEYS_DIR`.
+2. Run `chmod 700 KEYS_DIR`, then `check_keys.sh` on it.
 3. Sign as usual. Do not run `make_keys.sh`: new keys would mean a wipe.
 
 ## How signing works
 
 `build.sh` runs `sign.sh`, which starts a separate container with no network. The keys are unlocked only in that container's memory and disappear when it ends. If the container can see a network, it stops before unlocking anything. Any app or module without a known key also stops signing.
 
+**Keeping unlocked keys off the drive.** An earlier version of these scripts got this wrong. Android's update tool writes the unlocked release key to a temporary file unless it is told how to sign, and that file was on the drive. No real keys had been made. Now:
+
+1. The update tool signs with the key that is already in memory.
+2. While the keys are unlocked, a guard refuses any `openssl` command that would write a private key anywhere but memory.
+3. At the end, even after a failure, everything the tools left on the drive is searched for our keys. If one is found, signing fails and says **do not use these keys again**. Then delete them and make new ones. If the phone already uses them, that means a wipe.
+4. The container keeps no log and makes no crash dumps. Signing refuses to run while unencrypted swap on the drive is on.
+
+The search cannot see a file that a tool wrote and deleted without using `openssl`. We read the signing tools' source at this version and found no other place that writes a private key.
+
 The keys do not make the phone's startup secure. The bootloader stays unlocked, so it does not enforce them.
 
-**Tested:** creating, damaging, copying and checking keys, and the no-network container, all with throwaway keys. **Not tested yet:** the real Android signing tools, which need a finished build.
+**Tested, all with throwaway keys:** creating, damaging, copying and checking keys, the no-network container, and deliberate leaks. Android's real update-signing code (`payload_signer.py`) ran too. With the old command, the search found the leaked key. With the new one, it found nothing. **Not tested yet:** the other real signing tools, which need a finished build.

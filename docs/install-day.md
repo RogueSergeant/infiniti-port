@@ -14,6 +14,8 @@
 
 There is no dependable rescue if the phone can no longer reach its bootloader screen. The low-level (EDL) tools need a OnePlus-signed file we do not have.
 
+Even when everything works, this is less protected than GrapheneOS on a Pixel. [Most of its kernel protections are missing](../kernel/HARDENING.md), and the bootloader stays unlocked.
+
 ## Two questions to settle first
 
 **1. The other slot probably holds old firmware.** The phone keeps two copies of everything, A and B. OxygenOS 17 runs from A. B was last used by OxygenOS 16, and an update package installs to B. **Do not install until B is known to hold 17.0.2.301.** The recommended way to get there is in [slots.md](slots.md).
@@ -48,11 +50,17 @@ Without this trial, the first real test of our kernel is starting recovery in st
 
 ## Install
 
-Unpack `images.zip`. Use the files from the build that passed every check. Charge the phone above 60%.
+Charge the phone above 60%. Unpack `images.zip` into a new, empty folder called `images`. Then, just before flashing, check that these are the files that passed:
+
+```
+python3 scripts/check_report.py report.json signed images
+```
+
+It must say `Every check passed` and `Build: ours`. For the LineageOS test, use `lineage-report.json`, `lineage-signed` and its own unpacked images, and look for `Build: LineageOS user`. **If it says `Do not install`, stop.**
 
 1. 📱 Restart to the bootloader (`adb reboot bootloader`). Run `fastboot getvar current-slot` and write down the answer.
 2. 📱 **Prove we can restore first.** Flash the stock `boot`, start OxygenOS, and check that it works. Go no further if this fails.
-3. 📱🧨 **LineageOS test.** Do steps 4 to 8 below with the files from `lineage-signed`, then check calls, Wi-Fi, cameras, fingerprint and charging. Then try Starling and Virgin Money Credit Card, but only on a `user` build. **This deletes everything on the phone.** Use only a build that passed `lineage-check`. If you are using the fallback, skip this step.
+3. 📱🧨 **LineageOS test.** Do steps 4 to 8 below with the files from `lineage-signed`, then check calls, Wi-Fi, cameras, fingerprint and charging. Then try Starling and Virgin Money Credit Card, but only on a `user` build. **This deletes everything on the phone.** Use only files that `check_report.py` confirms. If you are using the fallback, skip this step.
 
    **Proposed plan change, waiting for your approval:** a bank failure here does not mean our build would fail, so write it down and carry on to step 4. The approved plan says to go back to OxygenOS. [lineageos.md](lineageos.md) explains why.
 
@@ -78,7 +86,9 @@ Unpack `images.zip`. Use the files from the build that passed every check. Charg
 5. Ads blocked with the VPN on, and nothing leaking with it off
 6. One of our own updates
 
-These tests are on our own build. **Go back if** either bank fails, emergency calling cannot be confirmed, encryption or charging fails, SELinux would have to be weakened, or the phone keeps restarting.
+**If a bank app fails, try it again without the ad list before deciding anything.** The list blocks some services that apps can use for fraud checks and messages, such as Braze and possibly Sift and Forter. The list is built into the system, so the surest way is an update of ours built without it, which does not wipe the phone. `build.sh` has no switch for that yet, so prepare it before the day. If the app works without the list, the list is the problem, not the build.
+
+These tests are on our own build. **Go back if** either bank still fails without the ad list, emergency calling cannot be confirmed, encryption or charging fails, SELinux would have to be weakened, or the phone keeps restarting.
 
 ## The way back to OxygenOS 17.0.2.301
 
