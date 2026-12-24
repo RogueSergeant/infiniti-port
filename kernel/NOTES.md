@@ -115,6 +115,8 @@ Differences from LineageOS's own build:
 - projects are fetched by commit instead of with `repo`, and the project list Kleaf needs is written by `fetch.py`
 - stages B and C are committed locally with fixed details, so the version string is repeatable
 
+If a check fails after the build, the output stays in `WORK_DIR`. Fix the script and repeat the same command with `--collect`: it skips the downloads and the build. It refuses if the last build in `WORK_DIR` did not finish or was another stage.
+
 `dist_files.txt` names every file LineageOS's rules install: 640 drivers, 12 `.dtb` files, 24 `.dtbo` files and 35 others. It matches the finished builds exactly. `qti_battery_charger.ko` is not there although its option is on: LineageOS has commented out that folder in `drivers/power/modules.bzl`. Nothing needs it, because `oplus_chg_v2.ko` provides the three functions other drivers use from it. It includes all 476 drivers in LineageOS's load lists, 55 vendor drivers that no load list mentions, and 21 of Google's own test drivers. The core kernel's `vmlinux.symvers` is not installed, so `build_full.sh` takes it from the build output. The `Module.symvers` that is installed is an empty placeholder.
 
 `record.py` runs before anything can fail on the contents. It writes `WORK_DIR/record`: sizes and hashes of every file, differences from `dist_files.txt`, load lists, header names, driver versions, imported checksums and the merged `Module.symvers`. It never copies drivers or images.
