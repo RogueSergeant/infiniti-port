@@ -43,6 +43,12 @@ jobs:
         run: |
           tail -8 results/usage.log
           sudo du -xsh "$RUNNER_TEMP"/work/* "$RUNNER_TEMP"/work/kernel/* 2>/dev/null | sort -h | tail -20
+          dist=$RUNNER_TEMP/work/dist
+          if [ -d "$dist" ]; then
+            (cd "$dist" && ls -lA) > results/dist.txt
+            cp "$dist"/*.modules.load "$dist"/*.modules.blocklist "$dist"/vmlinux.symvers results/ || true
+            for archive in "$dist"/*_kernel-uapi-headers.tar.gz; do tar tzf "$archive"; done > results/headers.txt || true
+          fi
           if [ -f "$RUNNER_TEMP/out/kernel.release" ]; then
             (cd "$RUNNER_TEMP/out" && find . -type f -printf '%P\n' | LC_ALL=C sort | xargs sha256sum) > results/SHA256SUMS
             cp "$RUNNER_TEMP"/out/{kernel.release,Module.symvers,modules.load.*} results/

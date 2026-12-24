@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Usage: build_full.sh A|B|C WORK_DIR OUT_DIR [--dry-run]
 # Build LineageOS's whole canoe_perf kernel: Image, every driver and device trees.
-# UNPROVEN: this has not yet produced a complete build. See kernel/NOTES.md.
+# UNPROVEN: the Bazel build has finished once, but this script has not yet run to the end. See kernel/NOTES.md.
 # --dry-run only checks the inputs: host, pinned commits and patches.
 # TRIM=1 saves disk by leaving out compilers the build should not need.
 set -euo pipefail
@@ -64,6 +64,11 @@ rm -rf "$dist"
   --repo_manifest "$work:$top/manifest.xml" --config=stamp \
   --//build/kernel/kleaf:allow_ddk_unsafe_headers \
   //vendor/oneplus/sm8850:canoe_perf_dist -- --destdir="$dist")
+
+# LineageOS does not install the core kernel's symbol list, so take it from the build output.
+symvers=$(find "$top/bazel" -name sandbox -prune -o -type f -path '*/bin/common/kernel_aarch64/vmlinux.symvers' -print)
+[ -n "$symvers" ] && [ "$(wc -l <<< "$symvers")" -eq 1 ] || fail "expected one vmlinux.symvers, found: ${symvers:-none}"
+cp "$symvers" "$dist/vmlinux.symvers"
 
 find "$out" -mindepth 1 -delete
 touch "$out/.build_full"

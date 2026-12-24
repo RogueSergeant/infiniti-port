@@ -482,6 +482,55 @@ def test_collect_fails_on_an_incomplete_build(dist, breakage):
     assert run_collect(dist).returncode != 0
 
 
+FAKE_BAZEL = """#!/usr/bin/env bash
+set -e
+for argument; do case $argument in --destdir=*) dist=${argument#*=} ;; --output_root=*) root=${argument#*=} ;; esac; done
+cp -R "$FAKE_DIST" "$dist"
+rm "$dist/vmlinux.symvers"
+mkdir -p "$root/x/sandbox/bin/common/kernel_aarch64"
+touch "$root/x/sandbox/bin/common/kernel_aarch64/vmlinux.symvers"
+for config in $FAKE_CONFIGS; do
+  mkdir -p "$root/x/$config/bin/common/kernel_aarch64"
+  cp "$FAKE_DIST/vmlinux.symvers" "$root/x/$config/bin/common/kernel_aarch64/"
+done
+"""
+FAKE_FETCH = """import os, pathlib, shutil, sys
+root, mode = pathlib.Path(sys.argv[1]), sys.argv[2]
+if mode == "lists":
+    shutil.copytree(os.environ["FAKE_LISTS"], root, dirs_exist_ok=True)
+elif mode == "full":
+    (root / "tools").mkdir(parents=True, exist_ok=True)
+    (root / "tools/bazel").write_text(os.environ["FAKE_BAZEL"])
+    (root / "tools/bazel").chmod(0o755)
+    audio = root / "vendor/oneplus/sm8850-modules/qcom/opensource/audio-kernel/include/uapi/audio"
+    shutil.copytree(os.environ["FAKE_AUDIO"], audio, dirs_exist_ok=True)
+elif mode == "manifest":
+    print("<manifest/>")
+"""
+
+
+@pytest.mark.parametrize("configs, works", [("arm64-fastbuild", True), ("", False), ("one two", False)])
+def test_build_full_whole_script_with_a_stand_in_for_bazel(dist, tmp_path, configs, works):
+    scripts = tmp_path / "kernel"
+    scripts.mkdir()
+    for name in ("build_full.sh", "collect.py", "baseline.py"):
+        shutil.copy(KERNEL / name, scripts)
+    (scripts / "fetch.py").write_text(FAKE_FETCH)
+    (tmp_path / "bin").mkdir()
+    (tmp_path / "bin/uname").write_text("#!/bin/sh\necho Linux x86_64\n")
+    (tmp_path / "bin/uname").chmod(0o755)
+    env = {**os.environ, "PATH": f"{tmp_path / 'bin'}:{os.environ['PATH']}", "FAKE_BAZEL": FAKE_BAZEL, "FAKE_CONFIGS": configs,
+           "FAKE_DIST": str(dist[0]), "FAKE_LISTS": str(dist[1]), "FAKE_AUDIO": str(dist[2]), "TRIM": "0"}
+    for _ in range(2):
+        result = subprocess.run([str(scripts / "build_full.sh"), "A", "work", "out"], cwd=tmp_path, env=env, capture_output=True, text=True)
+        assert (result.returncode == 0) == works, result.stderr
+    if works:
+        assert (tmp_path / "out/kernel.release").read_text() == "6.12.81-4k\n"
+        assert "\tcore\tvmlinux\t" in (tmp_path / "out/Module.symvers").read_text()
+    else:
+        assert "expected one vmlinux.symvers" in result.stderr
+
+
 @pytest.mark.parametrize("arguments", [[], ["A"], ["D", "work", "out"], ["A", "work", "out", "--dryrun"]])
 def test_build_full_rejects_bad_arguments(tmp_path, arguments):
     result = subprocess.run([str(KERNEL / "build_full.sh"), *arguments], cwd=tmp_path, capture_output=True, text=True)

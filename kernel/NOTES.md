@@ -102,7 +102,11 @@ It shows that the patches compile and link with the right compiler and give the 
 
 ## Full build
 
-`build_full.sh STAGE WORK_DIR OUT_DIR` runs the same Bazel command as LineageOS, using only the commits in `sources.json`. It has not yet produced a complete build. `--dry-run` checks the host, that every pinned commit can be downloaded, and that the patches apply. It says nothing about whether the drivers compile.
+`build_full.sh STAGE WORK_DIR OUT_DIR` runs the same Bazel command as LineageOS, using only the commits in `sources.json`. Its Bazel step has finished once, on GitHub for stage A (run 51593042483, commit 0ca8673), so LineageOS's kernel, drivers and device trees compile from these pins. `collect.py` then stopped because it looked for `vmlinux.symvers` in the wrong place. That is fixed, but the whole script has not yet run to the end, and nobody has examined the drivers it makes.
+
+That build took 60 minutes on a 16 GB GitHub runner, plus about 10 for downloads. Sampled once a minute, memory in use peaked at 4.9 GB and disk use at 33 GB, using `TRIM=1`.
+
+`--dry-run` checks the host, that every pinned commit can be downloaded, and that the patches apply. It says nothing about whether the drivers compile.
 
 Differences from LineageOS's own build:
 
