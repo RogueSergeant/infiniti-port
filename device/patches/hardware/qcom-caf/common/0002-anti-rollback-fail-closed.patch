@@ -1,0 +1,171 @@
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Subject: xbl_config_arb_check: stop the update when a slot cannot be read
+
+The tool reported success when it could not open xbl_config, so a missing permission would have turned the check off
+unnoticed. It also read past the end of a truncated image. Now anything but a certain answer stops the update, and the
+log names the cause. A third argument, which update_engine adds when it runs the step on its own, is accepted.
+
+Origin: changes LineageOS/android_hardware_qcom-caf_common 9ef87ff96333c013cd9376e43477685397e926f6,
+  xbl_config_arb_check/main.cpp
+Licence: Apache-2.0, The LineageOS Project
+---
+diff --git a/xbl_config_arb_check/main.cpp b/xbl_config_arb_check/main.cpp
+index 4d4c0df6b6fdff50a878cce46f442dba3aa30361..14ea4ec44f4c0cd4ce8601d5a2e2c940deeedea1 100644
+--- a/xbl_config_arb_check/main.cpp
++++ b/xbl_config_arb_check/main.cpp
+@@ -8,8 +8,9 @@
+ #include <android-base/file.h>
+ #include <android-base/logging.h>
+ #include <elf.h>
+-#include <fstream>
++#include <string.h>
+ #include <optional>
++#include <string>
+ #include <vector>
+ 
+ struct HeaderV6 {
+@@ -86,82 +87,105 @@ struct HeaderV7 {
+     } metadata;
+ };
+ 
++template <typename T>
++bool ReadAt(const std::string& buf, uint64_t offset, T* out) {
++    if (offset > buf.size() || buf.size() - offset < sizeof(T)) {
++        return false;
++    }
++    memcpy(out, buf.data() + offset, sizeof(T));
++    return true;
++}
++
++// Returns nothing, after logging the cause, unless the number was read with certainty.
+ std::optional<uint32_t> ReadAntiRollbackVersion(const std::string& path) {
+     std::string buf;
+ 
+     if (!android::base::ReadFileToString(path, &buf, true)) {
++        PLOG(ERROR) << "update stopped: cannot open or read " << path;
+         return {};
+     }
+ 
+-    auto elf_header = reinterpret_cast<Elf64_Ehdr*>(buf.data());
++    Elf64_Ehdr elf_header;
+ 
+-    if (memcmp(elf_header->e_ident, ELFMAG, SELFMAG) != 0) {
++    if (!ReadAt(buf, 0, &elf_header)) {
++        LOG(ERROR) << "update stopped: " << path << " is truncated";
+         return {};
+     }
+ 
+-    for (int i = 0; i < elf_header->e_phnum; i++) {
+-        auto program_header = reinterpret_cast<Elf64_Phdr*>(
+-                &buf[elf_header->e_phoff + (i * elf_header->e_phentsize)]);
++    if (memcmp(elf_header.e_ident, ELFMAG, SELFMAG) != 0 ||
++        elf_header.e_ident[EI_CLASS] != ELFCLASS64 ||
++        elf_header.e_phentsize != sizeof(Elf64_Phdr)) {
++        LOG(ERROR) << "update stopped: " << path << " is not a 64-bit ELF image";
++        return {};
++    }
+ 
+-        if (program_header->p_type != PT_NULL) {
++    for (uint64_t i = 0; i < elf_header.e_phnum; i++) {
++        Elf64_Phdr program_header;
++        uint64_t offset = elf_header.e_phoff + i * sizeof(program_header);
++
++        if (offset < elf_header.e_phoff || !ReadAt(buf, offset, &program_header)) {
++            LOG(ERROR) << "update stopped: " << path << " is truncated";
++            return {};
++        }
++
++        if (program_header.p_type != PT_NULL) {
+             continue;
+         }
+ 
+-        auto header_v6 = reinterpret_cast<HeaderV6*>(&buf[program_header->p_offset]);
++        if (program_header.p_offset > buf.size() ||
++            buf.size() - program_header.p_offset < program_header.p_filesz) {
++            LOG(ERROR) << "update stopped: " << path << " is truncated";
++            return {};
++        }
+ 
+-        if (header_v6->header_version == 6 &&
+-            header_v6->metadata_size == sizeof(HeaderV6::metadata)) {
+-            return header_v6->metadata.anti_rollback_version;
++        HeaderV6 header_v6;
++
++        if (ReadAt(buf, program_header.p_offset, &header_v6) && header_v6.header_version == 6 &&
++            header_v6.metadata_size == sizeof(HeaderV6::metadata)) {
++            return header_v6.metadata.anti_rollback_version;
+         }
+ 
+-        auto header_v7 = reinterpret_cast<HeaderV7*>(&buf[program_header->p_offset]);
++        HeaderV7 header_v7;
+ 
+-        if (header_v7->header_version == 7 &&
+-            header_v7->common_meta_size == sizeof(HeaderV7::common_metadata) &&
+-            header_v7->metadata_size == sizeof(HeaderV7::metadata)) {
+-            return header_v7->metadata.anti_rollback_version;
++        if (ReadAt(buf, program_header.p_offset, &header_v7) && header_v7.header_version == 7 &&
++            header_v7.common_meta_size == sizeof(HeaderV7::common_metadata) &&
++            header_v7.metadata_size == sizeof(HeaderV7::metadata)) {
++            return header_v7.metadata.anti_rollback_version;
+         }
+     }
+ 
++    LOG(ERROR) << "update stopped: " << path << " has no signature header this tool knows";
+     return {};
+ }
+ 
+ int main(int argc, char* argv[]) {
+     android::base::SetLogger(android::base::StdioLogger);
+ 
+-    if (argc != 3) {
+-        LOG(ERROR) << "Usage: ./xbl_config_arb_check <target_slot> <status_fd>";
++    // update_engine adds a third argument when it runs this step on its own.
++    if (argc < 3 || (strcmp(argv[1], "0") != 0 && strcmp(argv[1], "1") != 0)) {
++        LOG(ERROR) << "update stopped: usage: xbl_config_arb_check <target_slot 0 or 1> <status_fd>";
+         return EXIT_FAILURE;
+     }
+ 
+-    if (!std::ifstream("/dev/block/by-name/xbl_config_a").good() ||
+-        !std::ifstream("/dev/block/by-name/xbl_config_b").good()) {
+-        LOG(ERROR) << "xbl_config_a or xbl_config_b cannot be read, assuming everything is ok";
+-        return EXIT_SUCCESS;
+-    }
+-
+-    auto arb_current = ReadAntiRollbackVersion("/dev/block/by-name/xbl_config_a");
++    const bool target_is_a = argv[1][0] == '0';
++    auto arb_a = ReadAntiRollbackVersion("/dev/block/by-name/xbl_config_a");
++    auto arb_b = ReadAntiRollbackVersion("/dev/block/by-name/xbl_config_b");
+ 
+-    if (!arb_current) {
+-        LOG(ERROR) << "Failed to read xbl_config_a ARB value";
++    if (!arb_a || !arb_b) {
+         return EXIT_FAILURE;
+     }
+ 
+-    auto arb_target = ReadAntiRollbackVersion("/dev/block/by-name/xbl_config_b");
+-
+-    if (!arb_target) {
+-        LOG(ERROR) << "Failed to read xbl_config_b ARB value";
+-        return EXIT_FAILURE;
+-    }
++    const uint32_t arb_current = target_is_a ? *arb_b : *arb_a;
++    const uint32_t arb_target = target_is_a ? *arb_a : *arb_b;
+ 
+-    auto target_slot = argv[1][0];
++    LOG(INFO) << "arb_current: " << arb_current << ", arb_target: " << arb_target
++              << ", target_slot: " << argv[1];
+ 
+-    if (target_slot == '0') {
+-        std::swap(arb_current, arb_target);
++    if (arb_target < arb_current) {
++        LOG(ERROR) << "update stopped: the firmware in the target slot is older than the current one";
++        return EXIT_FAILURE;
+     }
+ 
+-    LOG(INFO) << "arb_current: " << *arb_current << ", arb_target: " << *arb_target
+-              << ", target_slot: " << target_slot;
+-
+-    return arb_current > arb_target;
++    LOG(INFO) << "anti-rollback check passed";
++    return EXIT_SUCCESS;
+ }

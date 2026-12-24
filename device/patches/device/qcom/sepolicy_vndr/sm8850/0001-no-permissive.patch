@@ -1,7 +1,8 @@
 From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
 Subject: remove permissive test domains
 
-Licence: the same as the files it changes
+Origin: idea from port/compat.py in ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2 (Apache-2.0)
+Licence: BSD-3-Clause; hal_debugutils_default.te: BSD-3-Clause and BSD-3-Clause-Clear
 ---
 diff --git a/generic/vendor/test/pdt_app.te b/generic/vendor/test/pdt_app.te
 index d785503b39d707a8c0a56905fa41133eca52b9af..d9d9b2b0cd83f6c49878d49d835b6a75f3ef7b27 100644

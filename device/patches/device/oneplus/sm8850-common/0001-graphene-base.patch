@@ -1,7 +1,13 @@
 From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
-Subject: separate kernel, build-time AVB key, no verification flags, no Lineage parts, own SELinux rules
+Subject: separate kernel, build-time AVB key, no verification flags, no Lineage parts, SELinux rules
 
-Licence: the same as the files it changes
+Origin: sepolicy/ is from LineageOS/android_device_lineage_sepolicy d6071a6cf321eb14fbab96b9c2910ea5eccb5baa
+  (common/public/te_macros and qcom/vendor/), Copyright The LineageOS Project, Apache-2.0. The NFC rules are ours.
+Origin: overlay/InfinitiTetheringOverlay is based on NcmTetheringOverlay in LineageOS/android_vendor_lineage,
+  Copyright The Android Open Source Project, Apache-2.0
+Origin: port/prepare.py in ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2 (Apache-2.0), for the Wi-Fi
+  selection, namespace list, first-stage fstab, mount folders and Weaver name
+Licence: Apache-2.0, The LineageOS Project; config.fs, properties/ and configs/mountpoint.keep: no licence stated in the file
 ---
 diff --git a/BoardConfigCommon.mk b/BoardConfigCommon.mk
 index a290222c7803d1909bb799ac0a2c20299bbcea78..02d4da1e850ebc97e0c69af2487d4fbde3c46798 100644
@@ -319,26 +325,18 @@ index 0afb3eeaaecc1b5d8b083a8bb7c38714a8dcd783..06ba7c8b69b18e53eafdb68c2b502c97
  PRODUCT_PACKAGES += \
      firmware_WCNSS_qcom_cfg.ini_symlink
 diff --git a/config.fs b/config.fs
-index 37943145e8e46c80d3532793f0e5e5637475b580..3e80af3ea3f63be714d8516f0be219a92c8e7491 100644
+index 37943145e8e46c80d3532793f0e5e5637475b580..8d9a989af2bd987f12228c540ffcac2807984105 100644
 --- a/config.fs
 +++ b/config.fs
-@@ -53,13 +53,13 @@ value:2917
- mode: 0755
- user: AID_VENDOR_NXP_STRONGBOX
+@@ -55,7 +55,7 @@ user: AID_VENDOR_NXP_STRONGBOX
  group: AID_SYSTEM
--caps: SYS_ADMIN SYS_NICE WAKE_ALARM
-+caps: WAKE_ALARM
+ caps: SYS_ADMIN SYS_NICE WAKE_ALARM
  
 -[vendor/bin/hw/android.hardware.weaver-service.nxp]
 +[vendor/bin/hw/android.hardware.weaver2-service.nxp]
  mode: 0755
  user: AID_VENDOR_NXP_WEAVER
  group: AID_SYSTEM
--caps: SYS_ADMIN SYS_NICE WAKE_ALARM
-+caps: WAKE_ALARM
- 
- [vendor/bin/hw/android.hardware.authsecret-service.nxp-qti]
- mode: 0755
 diff --git a/configs/mountpoint.keep b/configs/mountpoint.keep
 new file mode 100644
 index 0000000000000000000000000000000000000000..e69de29bb2d1d6434b8b29ae775ad8c2e48c5391
@@ -410,12 +408,14 @@ index d93510cc00e698d31d4da6c8bb9257cadec9d17f..a552d661086c7c66968d6ec14a12c116
          <item>/system/lib64/libsurfaceflinger.so</item>
 diff --git a/overlay/InfinitiTetheringOverlay/Android.bp b/overlay/InfinitiTetheringOverlay/Android.bp
 new file mode 100644
-index 0000000000000000000000000000000000000000..cf3b61afeb5e0c340eebf6d809110fd4d593c0e6
+index 0000000000000000000000000000000000000000..186e19e3eaa9b97ad58676a1f152752e7e126b4b
 --- /dev/null
 +++ b/overlay/InfinitiTetheringOverlay/Android.bp
-@@ -0,0 +1,8 @@
+@@ -0,0 +1,10 @@
 +//
++// SPDX-FileCopyrightText: The Android Open Source Project
 +// SPDX-License-Identifier: Apache-2.0
++// Based on LineageOS/android_vendor_lineage overlay/rro_packages/NcmTetheringOverlay
 +//
 +
 +runtime_resource_overlay {
@@ -424,12 +424,16 @@ index 0000000000000000000000000000000000000000..cf3b61afeb5e0c340eebf6d809110fd4
 +}
 diff --git a/overlay/InfinitiTetheringOverlay/AndroidManifest.xml b/overlay/InfinitiTetheringOverlay/AndroidManifest.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..c81ae7c48fae6d720edca458ee1ab682e00205a3
+index 0000000000000000000000000000000000000000..ef5af5d4d09bace8fe9776fb0b7686c5b40092ed
 --- /dev/null
 +++ b/overlay/InfinitiTetheringOverlay/AndroidManifest.xml
-@@ -0,0 +1,9 @@
+@@ -0,0 +1,13 @@
 +<?xml version="1.0" encoding="utf-8"?>
-+<!-- SPDX-License-Identifier: Apache-2.0 -->
++<!--
++     SPDX-FileCopyrightText: The Android Open Source Project
++     SPDX-License-Identifier: Apache-2.0
++     Based on LineageOS/android_vendor_lineage overlay/rro_packages/NcmTetheringOverlay
++-->
 +<manifest xmlns:android="http://schemas.android.com/apk/res/android"
 +          package="infiniti.overlay.tethering">
 +    <overlay android:targetPackage="com.android.networkstack.tethering"
@@ -439,12 +443,16 @@ index 0000000000000000000000000000000000000000..c81ae7c48fae6d720edca458ee1ab682
 +</manifest>
 diff --git a/overlay/InfinitiTetheringOverlay/res/values/config.xml b/overlay/InfinitiTetheringOverlay/res/values/config.xml
 new file mode 100644
-index 0000000000000000000000000000000000000000..93ddda5fd44ca10bf3872639171e9cbed76546fa
+index 0000000000000000000000000000000000000000..a176c53722abac8017e2928b7fa78147793a4757
 --- /dev/null
 +++ b/overlay/InfinitiTetheringOverlay/res/values/config.xml
-@@ -0,0 +1,10 @@
+@@ -0,0 +1,14 @@
 +<?xml version="1.0" encoding="utf-8"?>
-+<!-- SPDX-License-Identifier: Apache-2.0 -->
++<!--
++     SPDX-FileCopyrightText: The Android Open Source Project
++     SPDX-License-Identifier: Apache-2.0
++     Based on LineageOS/android_vendor_lineage overlay/rro_packages/NcmTetheringOverlay
++-->
 +<resources>
 +    <string-array name="config_tether_usb_regexs" translatable="false">
 +        <item>"rndis\\d"</item>
@@ -484,10 +492,13 @@ index 3c09144e67548c267e3e6e40c1158b47e3e4110e..c8760298bcd89f0d189f2350c86f2b04
  media.aac_51_output_enabled=true
 diff --git a/sepolicy/public/te_macros b/sepolicy/public/te_macros
 new file mode 100644
-index 0000000000000000000000000000000000000000..ae42d0fe165e56c9f7a71d9a35e38a8821bef63b
+index 0000000000000000000000000000000000000000..9d991f6c01fda9e0ad14c9d093b96d93c0985987
 --- /dev/null
 +++ b/sepolicy/public/te_macros
-@@ -0,0 +1,13 @@
+@@ -0,0 +1,16 @@
++# SPDX-FileCopyrightText: The LineageOS Project
++# SPDX-License-Identifier: Apache-2.0
++# From LineageOS/android_device_lineage_sepolicy d6071a6c, common/public/te_macros
 +# Macros the hardware/oplus policy expects from its parent project.
 +
 +# rw_dir_file(domain, type)
@@ -503,17 +514,23 @@ index 0000000000000000000000000000000000000000..ae42d0fe165e56c9f7a71d9a35e38a88
 +')
 diff --git a/sepolicy/vendor/file.te b/sepolicy/vendor/file.te
 new file mode 100644
-index 0000000000000000000000000000000000000000..ba33888985b091be191e2400815ce561fae6354e
+index 0000000000000000000000000000000000000000..33cc8a61d312dbc48afb9375381dfa7158e8585a
 --- /dev/null
 +++ b/sepolicy/vendor/file.te
-@@ -0,0 +1 @@
+@@ -0,0 +1,4 @@
++# SPDX-FileCopyrightText: The LineageOS Project
++# SPDX-License-Identifier: Apache-2.0
++# From LineageOS/android_device_lineage_sepolicy d6071a6c, qcom/vendor/file.te, renamed
 +type vendor_sysfs_soc_sensitive, fs_type, sysfs_type;
 diff --git a/sepolicy/vendor/file_contexts b/sepolicy/vendor/file_contexts
 new file mode 100644
-index 0000000000000000000000000000000000000000..5547cf9e78a1241b44b0decdf6e5bcffec0327b3
+index 0000000000000000000000000000000000000000..896b614dc3fbce8d29bc92645804946e982693ef
 --- /dev/null
 +++ b/sepolicy/vendor/file_contexts
-@@ -0,0 +1,5 @@
+@@ -0,0 +1,8 @@
++# SPDX-FileCopyrightText: The LineageOS Project
++# SPDX-License-Identifier: Apache-2.0
++# From LineageOS/android_device_lineage_sepolicy d6071a6c, qcom/vendor/file_contexts, except Weaver
 +# Power
 +/vendor/bin/hw/android\.hardware\.power-service-qti      u:object_r:hal_power_default_exec:s0
 +
@@ -521,10 +538,13 @@ index 0000000000000000000000000000000000000000..5547cf9e78a1241b44b0decdf6e5bcff
 +/vendor/bin/hw/android\.hardware\.weaver2-service\.nxp    u:object_r:vendor_hal_weaver_default_exec:s0
 diff --git a/sepolicy/vendor/genfs_contexts b/sepolicy/vendor/genfs_contexts
 new file mode 100644
-index 0000000000000000000000000000000000000000..3b133585e0f28ff8bcaab207530743f123f2de06
+index 0000000000000000000000000000000000000000..df17a7d188df5c1a9a43f055cb4c34224eed9d81
 --- /dev/null
 +++ b/sepolicy/vendor/genfs_contexts
-@@ -0,0 +1,6 @@
+@@ -0,0 +1,9 @@
++# SPDX-FileCopyrightText: The LineageOS Project
++# SPDX-License-Identifier: Apache-2.0
++# From LineageOS/android_device_lineage_sepolicy d6071a6c, qcom/vendor/genfs_contexts
 +genfscon proc /sys/walt/sched_busy_hyst_ns u:object_r:proc_sched:s0
 +genfscon proc /sys/walt/sched_busy_hysteresis_enable_cpus u:object_r:proc_sched:s0
 +genfscon proc /sys/walt/sched_min_task_util_for_boost u:object_r:proc_sched:s0
@@ -533,25 +553,32 @@ index 0000000000000000000000000000000000000000..3b133585e0f28ff8bcaab207530743f1
 +genfscon sysfs /devices/soc0/serial_number u:object_r:vendor_sysfs_soc_sensitive:s0
 diff --git a/sepolicy/vendor/hal_nfc_default.te b/sepolicy/vendor/hal_nfc_default.te
 new file mode 100644
-index 0000000000000000000000000000000000000000..264a06a5962b4c1d30e1e8a381e635d7715cb2d7
+index 0000000000000000000000000000000000000000..57feca1b1bd1172c20a949e187a85cf7ccae69b1
 --- /dev/null
 +++ b/sepolicy/vendor/hal_nfc_default.te
-@@ -0,0 +1 @@
+@@ -0,0 +1,2 @@
++# SPDX-License-Identifier: Apache-2.0
 +set_prop(hal_nfc_default, vendor_infiniti_nfc_prop)
 diff --git a/sepolicy/vendor/hal_perf_default.te b/sepolicy/vendor/hal_perf_default.te
 new file mode 100644
-index 0000000000000000000000000000000000000000..b7e7d22d2a3fff266a3cc04eba5a807317c42dfc
+index 0000000000000000000000000000000000000000..63e9db886894e1d60b6e72637179d548a11cce7a
 --- /dev/null
 +++ b/sepolicy/vendor/hal_perf_default.te
-@@ -0,0 +1,2 @@
+@@ -0,0 +1,5 @@
++# SPDX-FileCopyrightText: The LineageOS Project
++# SPDX-License-Identifier: Apache-2.0
++# From LineageOS/android_device_lineage_sepolicy d6071a6c, qcom/vendor/hal_perf_default.te, renamed
 +r_dir_file(vendor_hal_perf_default, hal_power_default)
 +rw_dir_file(vendor_hal_perf_default, proc_sched)
 diff --git a/sepolicy/vendor/hal_power_default.te b/sepolicy/vendor/hal_power_default.te
 new file mode 100644
-index 0000000000000000000000000000000000000000..b9d3d53a592a4258aa801391d4067fba8aac0a6c
+index 0000000000000000000000000000000000000000..4c6d6ac43437cfc2413fd68d863cbafe8a126902
 --- /dev/null
 +++ b/sepolicy/vendor/hal_power_default.te
-@@ -0,0 +1,5 @@
+@@ -0,0 +1,8 @@
++# SPDX-FileCopyrightText: The LineageOS Project
++# SPDX-License-Identifier: Apache-2.0
++# From LineageOS/android_device_lineage_sepolicy d6071a6c, qcom/vendor/hal_power_default.te, renamed
 +rw_dir_file(hal_power_default, proc_sched)
 +rw_dir_file(hal_power_default, vendor_sysfs_devfreq)
 +rw_dir_file(hal_power_default, vendor_sysfs_graphics)
@@ -559,36 +586,45 @@ index 0000000000000000000000000000000000000000..b9d3d53a592a4258aa801391d4067fba
 +rw_dir_file(hal_power_default, vendor_sysfs_scsi_host)
 diff --git a/sepolicy/vendor/postinstall.te b/sepolicy/vendor/postinstall.te
 new file mode 100644
-index 0000000000000000000000000000000000000000..64ac4fe4027bc0d6800dd411a86a8efde3ba3cbf
+index 0000000000000000000000000000000000000000..997f057b73ce8a7786f7848e5851337d25f3d866
 --- /dev/null
 +++ b/sepolicy/vendor/postinstall.te
-@@ -0,0 +1,5 @@
+@@ -0,0 +1,7 @@
++# SPDX-FileCopyrightText: The LineageOS Project
++# SPDX-License-Identifier: Apache-2.0
++# From LineageOS/android_device_lineage_sepolicy d6071a6c, qcom/vendor/postinstall.te
 +# The anti-rollback check reads xbl_config in both slots during an update.
 +# If it cannot open them it reports success, so without these rules it would protect nothing.
-+# Origin: LineageOS/android_device_lineage_sepolicy d6071a6c, qcom/vendor/postinstall.te
 +allow postinstall block_device:dir search;
 +allow postinstall vendor_custom_ab_block_device:blk_file r_file_perms;
 diff --git a/sepolicy/vendor/property.te b/sepolicy/vendor/property.te
 new file mode 100644
-index 0000000000000000000000000000000000000000..6af55fb61f65a96c6b25c5bcaf91b001ea93ecd8
+index 0000000000000000000000000000000000000000..ba116d83cc97b64db985a970e21796bd309356a9
 --- /dev/null
 +++ b/sepolicy/vendor/property.te
-@@ -0,0 +1 @@
+@@ -0,0 +1,2 @@
++# SPDX-License-Identifier: Apache-2.0
 +vendor_internal_prop(vendor_infiniti_nfc_prop)
 diff --git a/sepolicy/vendor/property_contexts b/sepolicy/vendor/property_contexts
 new file mode 100644
-index 0000000000000000000000000000000000000000..84169838366e4fc66bbe233e0acd7beb736fe3e4
+index 0000000000000000000000000000000000000000..13a71c96c1cf1dc380b09555e16a6aef80733f1c
 --- /dev/null
 +++ b/sepolicy/vendor/property_contexts
-@@ -0,0 +1,3 @@
+@@ -0,0 +1,4 @@
++# SPDX-License-Identifier: Apache-2.0
 +persist.vendor.nfc.config_file_name u:object_r:vendor_infiniti_nfc_prop:s0 exact string
 +persist.vendor.nfc.fw_file_name u:object_r:vendor_infiniti_nfc_prop:s0 exact string
 +persist.vendor.nfc.nxp.lx_debug_mask u:object_r:vendor_infiniti_nfc_prop:s0 exact string
 diff --git a/sepolicy/vendor/vendor_init.te b/sepolicy/vendor/vendor_init.te
 new file mode 100644
-index 0000000000000000000000000000000000000000..65243706ccaa533d8831c083dad5f1c7e51742d9
+index 0000000000000000000000000000000000000000..7ebd38a28e2d6f8d62c9c5463b761ce3fc12a8c7
 --- /dev/null
 +++ b/sepolicy/vendor/vendor_init.te
-@@ -0,0 +1,2 @@
-+set_prop(vendor_init, vendor_infiniti_nfc_prop)
+@@ -0,0 +1,7 @@
++# SPDX-FileCopyrightText: The LineageOS Project
++# SPDX-License-Identifier: Apache-2.0
++# From LineageOS/android_device_lineage_sepolicy d6071a6c, qcom/vendor/vendor_init.te
 +set_prop(vendor_init, vendor_ssr_prop)
++
++# Ours
++set_prop(vendor_init, vendor_infiniti_nfc_prop)

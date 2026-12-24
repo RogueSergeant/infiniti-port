@@ -24,6 +24,15 @@ play.google.com play.googleapis.com play-fe.googleapis.com r1.gvt1.com android.c
 apps.grapheneos.org""".split()
 
 
+FRAUD_CHECKS = """bcdn-god.we-stats.com cfr.us.v2.we-stats.com log-dbff2e04.us.v2.we-stats.com api3.siftscience.com
+cdn.siftscience.com cdn-gcp.siftscience.com hexagon-analytics.com 9e97cf8b099a.cdn4.forter.com
+e44177b6b805.cdn4.forter.com fdfe4ed62699.cdn4.forter.com beacon.riskified.com c.riskified.com img.riskified.com
+api-sdk.datadome.co collector-px8fcgygk4.px-cloud.net api.fpjs.io fpjscdn.net static.securedtouch.com
+hub.securedtouch.com b.stats.paypal.com h.online-metrix.net nv-sdk.jumio.com""".split()
+MARKETING = """braze.com sdk.fra-01.braze.eu sdk.iad-01.braze.com appboy.com appsflyer.com prod.sift.co ads.bluecava.com
+perimeterx.widget.insent.ai client-analytics.braintreegateway.com""".split()
+
+
 def make_text(names):
     return "".join(f"0.0.0.0 {n}\n" for n in names)
 
@@ -51,6 +60,20 @@ def test_essential_services_survive_a_list_that_blocks_them():
     ads = [f"ad{i}.example.com" for i in range(5)]
     text = g.build(g.ORIGINAL, [make_text(listed + ads)], ALLOW, SOURCES, limits=(1, 10))
     assert g.domains(text) == set(ads)
+
+
+def test_fraud_checks_are_allowed_and_marketing_is_not():
+    text = g.build(g.ORIGINAL, [make_text(FRAUD_CHECKS + MARKETING)], ALLOW, SOURCES, limits=(1, 20))
+    assert g.domains(text) == set(MARKETING)
+
+
+def test_each_fraud_check_has_a_reason_and_is_needed():
+    section = (HOSTS / "allow.txt").read_text().split("# Fraud and device checks", 1)[1].split("\n\n")[0]
+    entries = [line.partition("#") for line in section.splitlines()[1:]]
+    assert len(entries) == 13 and all(len(reason.split()) > 3 for _, _, reason in entries)
+    names = {name.strip() for name, _, _ in entries}
+    unused = {n for n in names if not any(g.allowed(x, {n}) for x in FRAUD_CHECKS)}
+    assert unused == {"biocatch.com", "sift.com"}, "only the companies' own sites are allowed without being on a list"
 
 
 def test_output_format():
@@ -108,5 +131,8 @@ def test_real_lists_end_to_end(tmp_path):
     lines = outputs[0].decode().splitlines()
     rules = [x for x in lines[2:] if x and x[0] != "#"]
     assert len(rules) == len(set(rules)) and max(map(len, lines)) < 8191
-    assert not g.domains(outputs[0].decode()) & set(MUST_WORK)
+    blocked = g.domains(outputs[0].decode())
+    assert not blocked & set(MUST_WORK + FRAUD_CHECKS) and set(MARKETING) <= blocked
+    listed = set().union(*(g.domains(x.read_text()) for x in (tmp_path / "lists").iterdir()))
+    assert set(FRAUD_CHECKS) <= listed, "the lists no longer block some of these"
     assert {x.split()[1] for x in rules if x.startswith(":: ")} == {x.split()[1] for x in rules if x.startswith("0.0.0.0 ")}

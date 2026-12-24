@@ -1,7 +1,8 @@
 From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
 Subject: remove libraries whose Lineage-only dependencies are absent
 
-Licence: the same as the files it changes
+Origin: idea from port/compat.py in ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2 (Apache-2.0)
+Licence: Apache-2.0
 ---
 diff --git a/Android.bp b/Android.bp
 index 036cbecc03637135c89ba5ab4a424b5cbee03da4..11179afc851afc9aeb4c79b7c5678ee4371b3262 100644

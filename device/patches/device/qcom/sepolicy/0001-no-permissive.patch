@@ -1,7 +1,8 @@
 From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
 Subject: remove a permissive test domain
 
-Licence: the same as the files it changes
+Origin: idea from port/compat.py in ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2 (Apache-2.0)
+Licence: BSD-3-Clause
 ---
 diff --git a/generic/private/qti-testscripts.te b/generic/private/qti-testscripts.te
 index 23819b83d3843f649e162c438101038372884910..57c3777da52e5378261425b72055f6732b2de0ed 100644

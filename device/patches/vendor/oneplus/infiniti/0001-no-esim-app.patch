@@ -1,7 +1,7 @@
 From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
 Subject: do not install the Google eSIM app
 
-Licence: the same as the files it changes
+Licence: no licence stated in the file
 ---
 diff --git a/infiniti-vendor.mk b/infiniti-vendor.mk
 index c1bedeb7620c3c99aa69f1c494c7935262299b41..ce1d06fdecc030e552070c14a1962e21ad074b6b 100644

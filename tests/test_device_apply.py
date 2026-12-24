@@ -222,6 +222,30 @@ def test_project_files_are_consistent():
         assert head.startswith("From") and "Subject:" in head and "Licence:" in head and "Origin:" in head, patch
 
 
+def test_every_patch_names_its_licence_and_source():
+    heads = {str(p.relative_to(ROOT)): p.read_text(errors="replace").split("\n---\n")[0]
+             for d in ("patches", "device/patches") for p in (ROOT / d).rglob("*.patch")}
+    for name, head in heads.items():
+        assert "Licence: " in head and "the same as the files" not in head, name
+        if "Origin:" not in head:
+            assert name.endswith(("0001-no-firmware.patch", "0001-no-esim-app.patch")), name
+    assert "Licence: BSD" in heads["patches/prebuilts/misc/0001-drop-32-bit-protobuf.patch"]
+    wlan = heads["patches/hardware/qcom/wlan/0001-use-qcacld-wifi-hal.patch"]
+    assert all(x in wlan for x in ("Apache-2.0", "BSD", "legacy_not_a_contribution"))
+
+
+def test_copied_selinux_rules_credit_lineageos():
+    patch = (ROOT / "device/patches" / COMMON / "0001-graphene-base.patch").read_text()
+    assert "own SELinux" not in patch
+    files = [x for x in patch.split("diff --git ")[1:] if x.startswith("a/sepolicy/")]
+    ours = {"hal_nfc_default.te", "property.te", "property_contexts"}
+    assert len(files) == 11
+    for text in files:
+        name = text.split(" b/")[0].rsplit("/", 1)[1]
+        assert "+# SPDX-License-Identifier: Apache-2.0" in text, name
+        assert ("+# SPDX-FileCopyrightText: The LineageOS Project" in text) == (name not in ours), name
+
+
 BUILT = set("boot dtbo init_boot odm product pvmfw recovery system system_dlkm system_ext vbmeta vbmeta_system "
             "vbmeta_vendor vendor vendor_boot vendor_dlkm".split())
 
@@ -235,9 +259,24 @@ def removed_lines(text):
     return [x[1:].strip() for x in text.splitlines() if x.startswith("-") and not re.match(r"---|-\s*(#|//)", x)]
 
 
+# The one patch that may change the anti-rollback tool. tests/test_device_arb.py checks what the tool then does.
+STRICTER = ROOT / "device/patches/hardware/qcom-caf/common/0002-anti-rollback-fail-closed.patch"
+
+
+def other_patches():
+    return [p.read_text() for p in (ROOT / "device/patches").rglob("*.patch") if p != STRICTER]
+
+
+def test_only_the_tool_changes_in_the_stricter_check():
+    text = STRICTER.read_text()
+    assert re.findall(r"(?m)^diff --git a/(\S+)", text) == ["xbl_config_arb_check/main.cpp"]
+    added = [x[1:] for x in text.splitlines() if x.startswith("+") and not x.startswith("+++")]
+    assert not any("assuming everything is ok" in x for x in added) and sum("return EXIT_SUCCESS" in x for x in added) == 1
+
+
 def test_update_keeps_the_anti_rollback_check():
     """LineageOS supplies the step and the tool, so our changes must leave both alone and add the access the tool needs."""
-    removed = [x for p in (ROOT / "device/patches").rglob("*.patch") for x in removed_lines(p.read_text())]
+    removed = [x for text in other_patches() for x in removed_lines(text)]
     assert removed and not [x for x in removed if "arb_check" in x or "POSTINSTALL" in x or "FILESYSTEM_TYPE" in x]
     assert "arb_check" not in (ROOT / "device/remove.txt").read_text()
     rules = (ROOT / "device/patches" / COMMON / "0001-graphene-base.patch").read_text().split("b/sepolicy/vendor/postinstall.te\n")[-1].split("diff --git")[0]
@@ -255,7 +294,7 @@ def undocumented(patches, notes):
 def test_every_safety_removal_is_in_the_notes():
     notes = (ROOT / "device/NOTES.md").read_text()
     deleted = "\n".join("-" + x for x in (ROOT / "device/remove.txt").read_text().splitlines() if not x.startswith("#"))
-    patches = [deleted, *(p.read_text() for p in (ROOT / "device/patches").rglob("*.patch"))]
+    patches = [deleted, *other_patches()]
     assert undocumented(patches, notes) == []
     lost = "-    POSTINSTALL_PATH_odm=bin/xbl_config_arb_check \\\n-    android.hardware.thermal-service.qti\n"
     assert len(undocumented([*patches, lost], notes)) == 2

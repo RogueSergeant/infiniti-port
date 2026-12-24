@@ -3,7 +3,7 @@ Subject: libgui: keep the three-argument Surface constructor
 
 The Qualcomm video call library lib-imsvideocodec.so imports it. GrapheneOS only has the four-argument form.
 
-Origin: ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2, compat.py (Apache-2.0)
+Origin: ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2, port/compat.py (Apache-2.0)
 Licence: Apache-2.0
 ---
 diff --git a/libs/gui/Surface.cpp b/libs/gui/Surface.cpp

@@ -1,7 +1,8 @@
 From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
 Subject: do not install trusted UI, casting, face unlock, payment, diagnostic and data collection files
 
-Licence: the same as the files it changes
+Origin: idea from port/compat.py in ryzhilx/GrapheneOS-corvette 514911d4479a85ad8b2f0ce9f3f075e64044e4f2 (Apache-2.0), for QCC
+Licence: no licence stated in the file
 ---
 diff --git a/sm8850-common-vendor.mk b/sm8850-common-vendor.mk
 index 496605cddf1f638ea439bdbef044823de0dccd34..129a668cd0c1e159cbf35bee6a28aaa4e69845d1 100644

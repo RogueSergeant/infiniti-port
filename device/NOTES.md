@@ -20,6 +20,18 @@
 - The kernel folder. `apply.py` describes the layout it needs, and `kernel/build_full.sh` is written to produce it, but no real kernel has gone through it yet.
 - All hardware: calls, Wi-Fi calling, charging, thermal limits, NFC, fingerprint, camera and audio.
 
+## Blocklist and bank apps
+
+`hosts/allow.txt` keeps fraud and device checks working, because blocking one can stop a sign-in or a payment. Only one is tied to the user's banks: Virgin Money's privacy notice names BioCatch, whose servers the lists block. Starling's notice names no such provider. The others are common providers, allowed as a precaution.
+
+Braze stays blocked. It sends marketing and in-app messages, and no public source says that Starling or Virgin Money uses it or needs it for sign-in or payment alerts. The Exodus reports for Starling (4.72.1, October 2026) and both Virgin Money apps (24.6.303 from 2024, and cards 3.7.181 from June 2026) do not list it. Exodus only finds code it recognises, so this is not proof.
+
+If a bank app misbehaves, try these in order, one at a time:
+
+1. Add `braze.com`, `braze.eu`, `appboy.com` and `appboycdn.com` to `allow.txt`.
+2. For the older Virgin Money app, add `appsflyer.com`. Exodus found its code there.
+3. Add `slc.stats.paypal.com` if a PayPal payment fails. We found no public description of it.
+
 ## Kernel folder
 
 | Needed | Why |
@@ -44,10 +56,26 @@ The phone may refuse to start firmware with a lower anti-rollback number than it
 
 An earlier version of our patch removed this step by mistake, treating it as part of the firmware.
 
-- **It needs our SELinux rule.** If the tool cannot open the partitions it reports success. LineageOS keeps the rule in a repository we do not use, so `sepolicy/vendor/postinstall.te` adds it.
-- **Check the first update.** The update log must show `arb_current` and `arb_target`. If it says `cannot be read, assuming everything is ok`, the check is not working.
+- **It stops when unsure.** LineageOS's tool reports success if it cannot open the partitions, and reads past the end of a damaged image. `hardware/qcom-caf/common/0002-anti-rollback-fail-closed.patch` makes anything but a certain answer stop the update and log the cause.
+- **It needs our SELinux rule.** LineageOS keeps the rule in a repository we do not use, so `sepolicy/vendor/postinstall.te` adds it. Without the rule, every update would now stop.
 - **Limits:** it covers only `xbl_config` and only updates. It does not run when images are flashed with fastboot.
-- The tool's logic, repeated in Python, reads the stock EU 17.0.2.301 image correctly. Its number there is 0.
+- **Tested on a computer:** the patched source, compiled with stand-ins for Android's logging and file functions, on made-up images and the stock EU 17.0.2.301 image, whose number is 0. It has not been compiled for Android.
+
+What to look for in the update log (`logcat -s update_engine`, or "View recovery logs" in recovery). The lines follow `Subprocess output:`.
+
+| Line | Meaning |
+|---|---|
+| `arb_current: 0, arb_target: 0, target_slot: 1` then `anti-rollback check passed` | It worked. The numbers and the slot can differ. Slot 0 is A, and 1 is B |
+| `update stopped: the firmware in the target slot is older than the current one` | Do not force it. The other slot needs matching firmware first |
+| `update stopped: cannot open or read` ... `Permission denied` | Our SELinux rule is not working |
+| `update stopped:` ... `is truncated`, `is not a 64-bit ELF image` or `has no signature header this tool knows` | That slot's `xbl_config` is damaged, empty or in a new format |
+| None of these | The check did not run. Do not restart into the update |
+
+A stopped update shows as error 5 (`kPostinstallRunnerError`).
+
+**Installing from recovery.** The check runs there too, and comes from the package being installed, not from the recovery. Recovery counts as an update engine in the SELinux policy, mounts the new odm as `postinstall_file` and so starts the tool as `postinstall`, as the running system does. The three system policy files that decide this are identical in LineageOS and GrapheneOS. Our own recovery contains our rule. A LineageOS recovery has LineageOS's identical rule. This comes from reading the sources and compiling our policy, not from a phone.
+
+**On the first install, a stopped update does not leave a working phone.** By then the starting files have been replaced, so OxygenOS will probably not start. The slot is not switched, and recovery still works. Use "The way back" in `docs/install-day.md`. Confirm that both slots hold 17.0.2.301 beforehand, and this should not happen.
 
 ## Safety and security parts removed
 
@@ -60,11 +88,9 @@ These are the ones found by reading every removal in `device/patches` and `devic
 | `TARGET_OTA_ASSERT_DEVICE` | Only LineageOS's build reads it. The update still names the device `infiniti`, but nothing tells one region's phone from another's |
 | `init_oplus.cpp` (region detection) | Needs LineageOS's `init`. The build always claims to be the EU model, so do not install it on another region's phone |
 | `KmSetDeviceIds` | Writes the serial number and IMEIs into the secure hardware if none are stored. That may be permanent. Without it, apps cannot get hardware proof of those identifiers if OnePlus's own are missing |
-| `SYS_ADMIN` and `SYS_NICE` for Weaver and StrongBox | Copied from the corvette port. The SELinux policy grants neither service these powers, so they could not have used them. Screen lock setup must still be tested |
 | `android.hardware.weaver-service.nxp` | Replaced by `android.hardware.weaver2-service.nxp`, the matching module in Android's own `hardware/nxp/weaver` |
 | `vendor.lineage.health-service.default` and `charging_control` | LineageOS's charge limit, which needs its own settings. Charging and heat protection do not use it. Whether GrapheneOS's charge limit works is not known |
 | `vendor.lineage.powershare-service.oplus` | Reverse charging cannot be turned on |
-| `"charger.recovery"` override | **Not justified yet.** Copied from the corvette port, which does not explain it. Recovery now gets Android's own charger program as well as Qualcomm's health service |
 | `system_dlkm` blocklist copy (`modules.systemdlkm_blocklist`) | Now comes from our kernel folder |
 | `hardware/qcom-caf/thermal` namespace lines | Moved to `common.mk`, not lost. The thermal HAL is still installed |
 | `config_persistentDataPackageName` | Gave Google Play services access to the factory reset protection data. GrapheneOS leaves it empty |
@@ -74,6 +100,28 @@ These are the ones found by reading every removal in `device/patches` and `devic
 | `permissive` SELinux test domains | Safer without them |
 | Diagnostics (`diag`, `qxdm`) and `qcc` data collection | Less access and less data sent |
 | eSIM app, switch app and their SELinux rules | See below |
+
+## Changes copied from the corvette port
+
+Each was checked against this phone's sources. Two had no good reason and are back to LineageOS's version: the `charger.recovery` override, and the `SYS_ADMIN` and `SYS_NICE` powers for Weaver and StrongBox.
+
+| Change | Why it is needed here |
+|---|---|
+| Full directory names in `fsgen` | We copy a file to `vendor/firmware_mnt`, which the original takes for `vendor/firmware`. This code runs in every build |
+| `BOARD_USES_FULL_RECOVERY_IMAGE` | Otherwise the build also makes a patch that rebuilds recovery from boot, for phones without A/B updates |
+| First-stage `fstab.qcom` copied by the makefile | The module type it used is restricted in Android's build. LineageOS lifts that |
+| Mount folders made with a small file | They used LineageOS's `mkdir` module type |
+| Display options in headers | `export_cflags` exists only in LineageOS's build |
+| Empty `libPeripheralStateUtils` removed, with the two links to it | It has the same name as OnePlus's library, which the audio code loads by name when it runs |
+| Wi-Fi library selection, namespaces and `wpa_supplicant` calls | GrapheneOS lists only Pixel chips, does not let these files change product settings, and has newer function signatures |
+| `mac_privacy_logging` | Hides MAC addresses in logs |
+| Standard headers | The files use `std::mutex`, `std::thread` or similar without including them |
+
+## Module visibility
+
+LineageOS's build lets every folder use modules from every other exported folder. GrapheneOS's does not. `device/lint_modules.py SOURCE_TREE` finds modules that need something out of sight, and properties only LineageOS's build knows. It found two mistakes that would have stopped the build, both in the audio library: a link to a stub we had removed, and `export_cflags`. OnePlus's eight audio options are now in `PalDefs.h`. They set the layout of objects shared with its libraries, so a test compares them with `common.mk`.
+
+The check reads text and does not replace the real build.
 
 ## SIM slots and eSIM
 
@@ -149,7 +197,7 @@ Both heat files use the case temperature, which OnePlus's `horae` service calcul
 
 ## First build: likely failures
 
-1. Missing standard headers in Qualcomm code. We fixed the ones the corvette port reported and have not looked for more.
+1. Missing standard headers in Qualcomm code. We copied the fixes from the corvette port and have not looked for more.
 2. Kernel headers: `include/` must have Qualcomm's audio and display headers in `audio/` and `display/`.
 3. A module name defined twice, or a dependency Lineage's build provided. The name scan covered the added repositories, not all of GrapheneOS.
 4. Vendor library checks: symbols that a proprietary library needs and GrapheneOS lacks. Only the libraries behind our patches were examined.
