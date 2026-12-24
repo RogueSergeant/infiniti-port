@@ -54,7 +54,7 @@ It checks the kernel folder's load lists, but Android uses the ones in the devic
 
 ### Drivers stock loads and we do not
 
-The build reads LineageOS's load lists in the device tree, not the ones the kernel build makes. A normal start loads 681 different drivers on stock and 563 on ours. 555 are the same, including `msm_video`. **No charging, display, audio, modem or camera driver is missing by name.** This compares names and the hardware listed in stock's device tree. It does not show that our versions work.
+The build reads LineageOS's load lists in the device tree, not the ones the kernel build makes. A normal start loads 681 different drivers on stock and 563 on ours. 555 are the same, including `msm_video`. **No charging, display, audio, modem or camera driver is missing by name.** These are counts of the load lists. A few listed drivers are also blocked, so they never load: `slc_perfmon`, `can-bcm`, `can-gw`, `can-raw`, `kheaders` and `ptp_kvm` on both, and `ipclite_test` and `oplus_data_record` on stock. This compares names and the hardware listed in stock's device tree. It does not show that our versions work.
 
 | Stock only (126) | What we know |
 |---|---|
