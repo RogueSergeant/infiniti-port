@@ -67,8 +67,14 @@ rm -rf "$dist"
 
 # LineageOS does not install the core kernel's symbol list, so take it from the build output.
 symvers=$(find "$top/bazel" -name sandbox -prune -o -type f -path '*/bin/common/kernel_aarch64/vmlinux.symvers' -print)
-[ -n "$symvers" ] && [ "$(wc -l <<< "$symvers")" -eq 1 ] || fail "expected one vmlinux.symvers, found: ${symvers:-none}"
-cp "$symvers" "$dist/vmlinux.symvers"
+[ -z "$symvers" ] || cp "${symvers%%$'\n'*}" "$dist/vmlinux.symvers"
+
+# Keep a text record first, so that a failure below still shows what was built.
+python3 "$here/record.py" "$dist" "$top/record"
+[ -n "$symvers" ] || fail "the build made no vmlinux.symvers"
+while read -r copy; do
+  cmp "$copy" "$dist/vmlinux.symvers" || fail "the build made different vmlinux.symvers files: $symvers"
+done <<< "$symvers"
 
 find "$out" -mindepth 1 -delete
 touch "$out/.build_full"

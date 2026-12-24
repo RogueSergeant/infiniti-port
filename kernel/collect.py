@@ -46,11 +46,44 @@ def exports_with_checksums(data):
     return {symbol: (sums[symbol], kind) for symbol, kind in kinds.items()}
 
 
+def section(data, wanted):
+    """Return the contents of one section of a .ko, or nothing if it is absent."""
+    offset, = struct.unpack_from("<Q", data, 40)
+    size, count, index = struct.unpack_from("<3H", data, 58)
+    headers = [struct.unpack_from("<2I4Q2I2Q", data, offset + i * size) for i in range(count)]
+    for h in headers:
+        start = headers[index][4] + h[0]
+        if data[start:data.index(b"\0", start)].decode() == wanted:
+            return data[h[4]:h[4] + h[5]]
+    return b""
+
+
 def release(image):
     found = set(re.findall(rb"Linux version (\d[^ \0]*) \(", image))
     if len(found) != 1:
         raise ValueError(f"expected one version in Image, found {len(found)}")
     return found.pop().decode()
+
+
+def merge_symbols(dist, modules):
+    """Return (Module.symvers lines, problems) for the core kernel and every driver."""
+    lines = [line for line in (dist / "vmlinux.symvers").read_text().splitlines() if line]
+    owner = {line.split("\t")[1]: "vmlinux" for line in lines}
+    if not owner:
+        raise ValueError("vmlinux.symvers is empty")
+    problems = []
+    for name, data in modules.items():
+        try:
+            exports = exports_with_checksums(data)
+        except Exception as error:
+            problems.append(f"{name} cannot be read: {error!r}")
+            continue
+        for symbol, (checksum, kind) in exports.items():
+            if symbol in owner:
+                problems.append(f"{symbol} is exported by {owner[symbol]} and {name}")
+            owner[symbol] = name
+            lines.append(f"0x{checksum:08x}\t{symbol}\t{name.removesuffix('.ko')}\t{kind}\t")
+    return lines, problems
 
 
 def device_trees(dist):
@@ -81,18 +114,11 @@ def main():
     image = (dist / "Image").read_bytes()
     version = release(image)
     modules = {p.name: p.read_bytes() for p in sorted(dist.glob("*.ko"))}
-    symvers = [line for line in (dist / "vmlinux.symvers").read_text().splitlines() if line]
-    owner = {line.split("\t")[1]: "vmlinux" for line in symvers}
-    problems = []
+    symvers, problems = merge_symbols(dist, modules)
     for name, data in modules.items():
         built_for = baseline.read_module(data)[2].split()[0]
         if built_for != version:
             problems.append(f"{name} was built for {built_for}, not {version}")
-        for symbol, (checksum, kind) in exports_with_checksums(data).items():
-            if symbol in owner:
-                problems.append(f"{symbol} is exported by {owner[symbol]} and {name}")
-            owner[symbol] = name
-            symvers.append(f"0x{checksum:08x}\t{symbol}\t{name.removesuffix('.ko')}\t{kind}\t")
     trees = device_trees(dist)
     loads = {}
     for place in PLACES:

@@ -13,7 +13,7 @@ For the independent reviewer. Nothing here has been started on a phone.
 | `check_flags.py` | Compares flag bits and SELinux types with the GrapheneOS release |
 | `check_config.py` | Checks address space, page table levels, page size, and that Kconfig kept every defconfig value |
 | `build.sh`, `fetch.py` | The core build that CI runs |
-| `build_full.sh`, `collect.py` | The whole LineageOS kernel with drivers, for the Linux PC. **Unproven** |
+| `build_full.sh`, `record.py`, `collect.py`, `dist_files.txt` | The whole LineageOS kernel with drivers, for the Linux PC. **Unproven** |
 | `baseline.py`, `baseline/` | Names-only lists taken from the stock 17.0.2.301 drivers |
 | `check_symbols.py` | Fails if stock drivers import a symbol our build does not export, apart from one known case |
 | `HARDENING.md` | What GrapheneOS's own kernel has that this one lacks |
@@ -112,6 +112,12 @@ Differences from LineageOS's own build:
 
 - projects are fetched by commit instead of with `repo`, and the project list Kleaf needs is written by `fetch.py`
 - stages B and C are committed locally with fixed details, so the version string is repeatable
+
+`dist_files.txt` names every file LineageOS's rules should install: 640 drivers, 12 `.dtb` files, 24 `.dtbo` files and 35 others. It was worked out by reading the pinned build rules, not from a finished build. All 476 drivers in LineageOS's load lists are in it. It also names 55 vendor drivers that no load list mentions, and 21 of Google's own test drivers. The core kernel's `vmlinux.symvers` is not installed, so `build_full.sh` takes it from the build output. The `Module.symvers` that is installed is an empty placeholder.
+
+`record.py` runs before anything can fail on the contents. It writes `WORK_DIR/record`: sizes and hashes of every file, differences from `dist_files.txt`, load lists, header names, driver versions, imported checksums and the merged `Module.symvers`. It never copies drivers or images.
+
+The build prints 607 warnings, none from our patches (stage A has none). 548 are redefined names in device tree headers, and 508 of those are for another phone. The other 40 include our phone: one header changes the meaning of the regulator mode names, so `L2F` gets modes 1 and 2 where the source seems to intend 2 and 3. The stock 17.0.2.301 firmware has the same values, so leave it alone.
 
 `collect.py` then writes the layout `scripts/check_modules.py` and `device/apply.py` read. LineageOS's build installs the audio headers without their `audio/` folder; `collect.py` puts it back, because `device/apply.py` expects it. It stops if a driver in a load list was not built, if any driver has a different version string, or if two export the same symbol. The merged `Module.symvers` is made from the kernel's list and the checksums inside each finished driver. That method was tried on the stock drivers: all 3,502 checksums they import from each other matched.
 
