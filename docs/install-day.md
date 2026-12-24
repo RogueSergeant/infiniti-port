@@ -106,14 +106,44 @@ A stopped update shows as error 5 (`kPostinstallRunnerError`). This comes from t
 
 1. Starling and Virgin Money Credit Card
 2. Calls both ways, texts, 4G and 5G. **Do not call 999 to test.** Ask your network how to confirm emergency calling
-3. Lock screen and restart, charging, and heat
-4. Wi-Fi, Bluetooth, cameras, fingerprint, NFC and GPS
-5. Ads blocked with the VPN on, and nothing leaking with it off
-6. One of our own updates
+3. The [three driver and heat checks](#driver-and-heat-checks) below
+4. Lock screen and restart, and charging
+5. Wi-Fi, Bluetooth, cameras, fingerprint, NFC and GPS
+6. Ads blocked with the VPN on, and nothing leaking with it off
+7. One of our own updates
 
 **If a bank app fails, try it again without the ad list before deciding anything.** The list allows the fraud-check services we know of, such as Sift and Forter, but blocks marketing and message services such as Braze. The list is built into the system, so this needs an update of ours [built without it](bazzite-day.md#build-without-the-ad-list). It installs over the first one and does not wipe the phone. If the app then works, "Blocklist and bank apps" in [device/NOTES.md](../device/NOTES.md) lists which names to allow, in order. If the app works without the list, the list is the problem, not the build.
 
 These tests are on our own build. **Go back if** either bank still fails without the ad list, emergency calling cannot be confirmed, encryption or charging fails, SELinux would have to be weakened, or the phone keeps restarting.
+
+### Driver and heat checks
+
+About 126 drivers that OxygenOS loads are not in our system. "Drivers stock loads and we do not" in [device/NOTES.md](../device/NOTES.md) lists them and what we know about each. These checks look for anything we missed.
+
+**1. Loaded drivers.** 📱 Turn on USB debugging, connect the phone to Bazzite and run this in the project folder. It only reads:
+
+```
+adb shell cat /proc/modules | python3 scripts/compare_drivers.py WORK_DIR
+```
+
+- It names drivers that OxygenOS and our system should both load, but that are not loaded. **Each one needs an explanation,** above all for charging, heat, storage, display, touch, audio, modem or cameras.
+- It leaves out drivers that we do not ship on purpose, or that are blocked from loading.
+- `could not be read` means the phone did not allow the reading, so there is no result. GrapheneOS's rules do allow it without root, but we have not tried it on a phone.
+- A name there is not always a fault. The lists say what the phone tries to load, and a driver may stop by itself if its hardware is absent.
+
+**2. Heat under a long load.** 📱 OnePlus's own limit on time at top speed (`cpufreq_bouncing`) is missing from our system. Play a demanding game or record video for about 20 minutes, first not charging and then charging. Stay with the phone. **Stop if it gets uncomfortably hot, shuts down or stops charging,** and do not use it until we know why. The 20 minutes is a suggestion, not a measured limit.
+
+**3. The unknown chip.** 📱 The phone has a small chip, `icc_mcu`, and we do not know what it does. Our system has no driver for it. Soon after a restart, run `adb bugreport report.zip`, then:
+
+```
+unzip -p report.zip 'bugreport-*.txt' | grep -i icc_mcu
+```
+
+Write down what it prints, and any feature that works on OxygenOS but not on ours. Finding nothing does not show that the chip is unimportant. The report holds personal details, so do not share it, and delete it afterwards.
+
+Turn USB debugging off when you have finished.
+
+**If the phone freezes,** hold the power button until it restarts. OnePlus's drivers that restart a frozen phone are missing too, so it may not do it by itself.
 
 ## The way back to OxygenOS 17.0.2.301
 
