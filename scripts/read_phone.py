@@ -1,0 +1,131 @@
+"""Read what we still need to know from the phone, in one go. It only reads: nothing on the phone is changed.
+
+read_phone.py STOCK_IMAGES_DIR NEW_OUTPUT_FILE
+
+Needs OxygenOS running, USB debugging on, and root allowed for the shell. The output leaves out the serial number.
+"""
+import base64
+import hashlib
+import json
+import pathlib
+import re
+import struct
+import subprocess
+import sys
+
+BASELINE = json.loads((pathlib.Path(__file__).resolve().parent / "stock_baseline.json").read_text())
+FIRMWARE = [n for n in BASELINE["firmware_partitions"] if not n.startswith("my_")]
+BOOT = ["boot", "dtbo", "init_boot", "pvmfw", "recovery", "vbmeta", "vbmeta_system", "vbmeta_vendor", "vendor_boot"]
+PROPERTIES = ["ro.product.model", "ro.build.display.id", "ro.build.date.utc", "ro.build.version.security_patch",
+              "ro.boot.slot_suffix", "ro.virtual_ab.enabled", "ro.boot.hypervisor.vm.supported",
+              "ro.boot.hypervisor.protected_vm.supported"]
+
+
+def phone_script(blocks="/dev/block/by-name"):
+    """Every command here only reads."""
+    lines = [f'echo "prop {name} $(getprop {name})"' for name in PROPERTIES]
+    for slot in (0, 1):
+        for what in ("is-slot-bootable", "is-slot-marked-successful"):
+            lines.append(f'bootctl {what} {slot} >/dev/null 2>&1; echo "slot {slot} {what} exit $?"')
+    lines.append('echo "merge $(bootctl get-snapshot-merge-status 2>&1)"')
+    for name in BOOT + FIRMWARE:
+        size = BASELINE["stock_image_sizes"][name]
+        for slot in "ab":
+            path = f"{blocks}/{name}_{slot}"
+            lines.append(f'echo "part {name}_{slot} $(blockdev --getsize64 {path} 2>/dev/null || echo none)'
+                         f' $(head -c {size} {path} 2>/dev/null | sha256sum | cut -d" " -f1)"')
+    for name in ("xbl", "uefi", "tz", "aop"):
+        for slot in "ab":
+            lines.append(f'echo "version {name}_{slot} $(grep -aoE "QC_IMAGE_VERSION_STRING=[A-Za-z0-9._-]+" {blocks}/{name}_{slot}'
+                         ' 2>/dev/null | head -n 1)"')
+    for slot in "ab":
+        lines.append(f'echo "xblconfig {slot} $(head -c {BASELINE["stock_image_sizes"]["xbl_config"]} {blocks}/xbl_config_{slot}'
+                     ' 2>/dev/null | base64 | tr -d "\\n")"')
+    # Does a saved OxygenOS package allow installing from a file?
+    lines.append('find /storage/emulated/0 -maxdepth 2 -name "*.zip" -size +5G 2>/dev/null | while read -r file; do '
+                 'unzip -p "$file" META-INF/com/android/metadata 2>/dev/null </dev/null | grep -E "^(version_name|forbid_ota)" | '
+                 'while read -r line; do echo "package $line"; done; done')
+    lines += ['lpdump --slot=0 2>/dev/null | grep -E "^ *(Name|Group|Maximum size|Metadata version|Size):" | cut -c1-100 | '
+              'while read -r line; do echo "super $line"; done', 'echo "end"']
+    return "\n".join(lines)
+
+
+def rollback_index(data):
+    """Anti-rollback number that Qualcomm firmware carries in its signed hash segment."""
+    if data[:5] != b"\x7fELF\x02":
+        return None
+    start, count = struct.unpack_from("<Q", data, 32)[0], struct.unpack_from("<H", data, 56)[0]
+    for i in range(count):
+        flags, offset = struct.unpack_from("<IQ", data, start + 56 * i + 4)
+        if flags >> 24 & 7 == 2:
+            header = struct.unpack_from("<10I", data, offset)
+            if header[1] != 7 or not header[4]:
+                return None
+            return struct.unpack_from("<3I", data, offset + 40 + header[2])[2]
+    return None
+
+
+def summary(text, images):
+    images, rows = pathlib.Path(images), [line.split(" ", 2) for line in text.splitlines()]
+    if not rows or rows[-1] != ["end"]:
+        raise ValueError("the phone's answer is incomplete")
+    result = {"properties": {}, "slots": {}, "sizes": {}, "matches_17.0.2.301": {"a": [], "b": []},
+              "differs_from_17.0.2.301": {"a": [], "b": []}, "not_read": [], "versions": {}, "rollback_index": {}, "saved_package": [], "super": []}
+    empty = hashlib.sha256(b"").hexdigest()
+    for kind, name, *rest in (r for r in rows if len(r) > 1):
+        value = rest[0] if rest else ""
+        if kind == "prop":
+            result["properties"][name] = value
+        elif kind == "slot":
+            what, _, code = value.split()
+            result["slots"].setdefault("ab"[int(name)], {})[what] = {"0": "yes", "1": "no"}.get(code, "unknown")
+        elif kind == "merge":
+            result["merge"] = " ".join([name, value]).strip()
+        elif kind == "part":
+            size, _, digest = value.partition(" ")
+            base, slot = name.rsplit("_", 1)
+            if not size.isdigit() or digest in ("", empty):
+                result["not_read"].append(name)
+                continue
+            result["sizes"][name] = int(size)
+            stock = hashlib.sha256((images / f"{base}.img").read_bytes()).hexdigest()
+            result["matches_17.0.2.301" if digest == stock else "differs_from_17.0.2.301"][slot].append(base)
+        elif kind == "version":
+            result["versions"][name] = value.partition("=")[2] or "unknown"
+        elif kind == "xblconfig":
+            index = rollback_index(base64.b64decode(value))
+            result["rollback_index"][name] = "unknown" if index is None else index
+        elif kind in ("super", "package"):
+            result["super" if kind == "super" else "saved_package"].append(" ".join([name, value]).strip())
+    return result
+
+
+def main():
+    images, output = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
+    if output.exists():
+        sys.exit(f"{output} already exists")
+    missing = [n for n in BOOT + FIRMWARE if not (images / f"{n}.img").is_file()]
+    if missing:
+        sys.exit("Stock images missing: " + ", ".join(missing))
+    listed = subprocess.run(["adb", "devices"], capture_output=True, text=True, check=True).stdout
+    if len(re.findall(r"\tdevice$", listed, re.M)) != 1:
+        sys.exit("Connect exactly one phone, with USB debugging allowed")
+    if subprocess.run(["adb", "exec-out", "su -c id"], capture_output=True, text=True).stdout.find("uid=0") < 0:
+        sys.exit("Root was not allowed for the shell")
+    # su runs a shell that takes the read-only script from standard input, so nothing is copied to the phone.
+    answer = subprocess.run(["adb", "shell", "-T", "su -c sh"], input=phone_script(), capture_output=True, text=True)
+    try:
+        result = summary(answer.stdout.replace("\r", ""), images)
+    except ValueError as error:
+        sys.exit(str(error))
+    output.write_text(json.dumps(result, indent=1) + "\n")
+    for slot in "ab":
+        old = [n for n in result["differs_from_17.0.2.301"][slot] if n in FIRMWARE]
+        same = [n for n in result["matches_17.0.2.301"][slot] if n in FIRMWARE]
+        print(f"Slot {slot}: {len(same)} of {len(FIRMWARE)} firmware partitions are 17.0.2.301, {len(old)} differ, "
+              f"rollback index {result['rollback_index'].get(slot, 'unknown')}")
+    print(f"Saved to {output}")
+
+
+if __name__ == "__main__":
+    main()

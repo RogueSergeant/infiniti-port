@@ -1,0 +1,112 @@
+# Install day, and the way back
+
+> **Nothing on this page has been tried on this phone.** Every marked step needs your separate approval on the day.
+>
+> 📱 = touches the phone. 🧨 = wipes the phone's data.
+
+## Never do these
+
+- Never lock the bootloader. With a custom system it may permanently brick the phone.
+- Never write to `abl`, `xbl` (or anything starting `xbl`), `efisp`, `persist`, or the modem calibration partitions (`modemst1`, `modemst2`, `fsg`, `fsc`).
+- Never install older firmware, or firmware for another model or region.
+- Never turn off verification flags on `vbmeta`. It broke fastboot on this phone in July.
+- Never switch slots with `fastboot set_active` after an unfinished update.
+
+There is no dependable rescue if the phone can no longer reach its bootloader screen. The low-level (EDL) tools need a OnePlus-signed file we do not have.
+
+## Two questions to settle first
+
+**1. The other slot probably holds old firmware.** The phone keeps two copies of everything, A and B. OxygenOS 17 runs from A. B was last used by OxygenOS 16, and an update package installs to B. **Do not install until B is known to hold 17.0.2.301.** The recommended way to get there is in [slots.md](slots.md).
+
+**2. LineageOS first, or straight to ours?** The plan is to test the hardware with a LineageOS we build ourselves, without its firmware. Never use LineageOS's official installer on this phone, because it writes `abl` and `xbl`. If our LineageOS build is not practical, the fallback is to skip it. [lineageos.md](lineageos.md) explains both.
+
+## Unresolved: trying our kernel first
+
+We wanted to start our kernel once with `fastboot boot`, without saving it. **There is no working method yet, so this is not a step.**
+
+- `fastboot boot` has worked on this phone with a kernel that uses OnePlus's own drivers.
+- Ours needs its own matching drivers, which sit in `vendor_boot`, `vendor_dlkm` and `system_dlkm`. `fastboot boot` with a boot image does not replace those.
+- So a failed trial would not show whether our kernel is bad, and OxygenOS is not expected to run with it.
+
+Without this trial, the first real test of our kernel is starting recovery in step 5, after six partitions have been written. All six can be put back from the bootloader.
+
+## Before the day
+
+1. 📱 **Bank test.** Put the stock kernel back, confirm root is gone, and use Starling and Virgin Money Credit Card, ideally for two weeks. If either fails, stop. This should not wipe anything.
+2. 📱 **Full backup**, with a test restore. Check Ente, WhatsApp, Signal and Proton Authenticator from another device.
+3. 📱 Save `persist`, `modemst1`, `modemst2`, `fsg` and `fsc`, encrypted. They are unique to this phone. This only reads them.
+4. Have a spare phone for calls and login codes, and ask your network how to move the eSIM.
+5. 📱 Remove your Google account, so the phone does not ask for it after the wipe.
+6. Copy `payload.bin`, the stock images and our signed files to Bazzite. Then check the way back is complete:
+
+   ```
+   python3 scripts/check_ota.py --stock payload.bin images
+   ```
+
+   It must say that all images match. On the Mac's copy it does.
+7. Use Bazzite and a cable for everything below. Large transfers from the Mac failed in July.
+
+## Install
+
+Unpack `images.zip`. Use the files from the build that passed every check. Charge the phone above 60%.
+
+1. 📱 Restart to the bootloader (`adb reboot bootloader`). Run `fastboot getvar current-slot` and write down the answer.
+2. 📱 **Prove we can restore first.** Flash the stock `boot`, start OxygenOS, and check that it works. Go no further if this fails.
+3. 📱🧨 **LineageOS test.** Do steps 4 to 8 below with the files from `lineage-signed`, then check calls, Wi-Fi, cameras, fingerprint and charging. Then try Starling and Virgin Money Credit Card, but only on a `user` build. **This deletes everything on the phone.** Use only a build that passed `lineage-check`. If you are using the fallback, skip this step.
+
+   **Proposed plan change, waiting for your approval:** a bank failure here does not mean our build would fail, so write it down and carry on to step 4. The approved plan says to go back to OxygenOS. [lineageos.md](lineageos.md) explains why.
+
+   LineageOS has no Google Play, so how to install the bank apps here still has to be worked out.
+4. 📱 Restart to the bootloader and put our starting files on. After this OxygenOS will probably not start:
+
+   ```
+   for p in boot dtbo init_boot vbmeta vendor_boot recovery; do fastboot flash $p $p.img || break; done
+   ```
+
+   If any line fails, stop and use "The way back".
+5. 📱 Choose recovery with the volume keys. **If it does not start, stop and use "The way back".**
+6. 📱🧨 In recovery choose **Factory reset**, then **Format data**. **This deletes everything on the phone.**
+7. 📱 Choose **Apply update**, then **Apply from ADB**, and run `adb sideload ota.zip`. Recovery must accept it without a signature warning.
+8. 📱 Restart. The first start can take several minutes. An orange warning about the unlocked bootloader is normal. If nothing changes after 15 minutes, or the phone gets hot, turn it off and use "The way back".
+
+## Test, in this order
+
+1. Starling and Virgin Money Credit Card
+2. Calls both ways, texts, 4G and 5G. **Do not call 999 to test.** Ask your network how to confirm emergency calling
+3. Lock screen and restart, charging, and heat
+4. Wi-Fi, Bluetooth, cameras, fingerprint, eSIM, NFC and GPS
+5. Ads blocked with the VPN on, and nothing leaking with it off
+6. One of our own updates
+
+These tests are on our own build. **Go back if** either bank fails, emergency calling cannot be confirmed, encryption or charging fails, SELinux would have to be weakened, or the phone keeps restarting.
+
+## The way back to OxygenOS 17.0.2.301
+
+🧨 **This wipes the phone.** Our build never writes firmware, so firmware does not need restoring. Our installer does remove OnePlus's eight `my_` system partitions, which must be created again.
+
+These commands are **untested**. Go through them with someone, or with Claude, before install day.
+
+1. 📱 In the bootloader, note the slot (`fastboot getvar current-slot`) and set it below. Then restore OnePlus's starting files:
+
+   ```
+   s=a    # or b
+   for p in boot init_boot vendor_boot dtbo recovery pvmfw vbmeta vbmeta_system vbmeta_vendor; do
+     fastboot flash ${p}_$s $p.img || break
+   done
+   ```
+
+2. 📱 Run `fastboot reboot fastboot`. Check that `fastboot getvar is-userspace` says `yes`.
+3. 📱 Put the system partitions back:
+
+   ```
+   system="system system_ext product vendor odm vendor_dlkm system_dlkm"
+   extra="my_product my_engineering my_stock my_heytap my_carrier my_region my_bigball my_manifest"
+   for p in $extra; do fastboot create-logical-partition ${p}_$s 0 || true; done
+   for p in $system $extra; do fastboot flash ${p}_$s $p.img || break; done
+   ```
+
+   An error saying a partition already exists is fine. If there is not enough space, stop: leftovers from our system need removing first.
+4. 📱🧨 Choose recovery, then wipe data. **This deletes everything on the phone.**
+5. 📱 Restart. Check your PIN, calls and Wi-Fi, then restore your backup.
+
+If a command fails and later ones all fail too, run `fastboot reboot bootloader` and carry on from the step that failed. That fixed it in July.

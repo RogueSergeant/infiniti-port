@@ -1,0 +1,43 @@
+# What the final checks cover
+
+`build.sh` runs these on the signed files. Any failure means do not install.
+
+| Script | What must be true |
+|---|---|
+| `check_modules.py` | Every expected driver is present, matches our kernel, and finds everything it needs. Every file named in a load list exists |
+| `check_avb.py` | Images fit their partitions, are signed with our key, match their recorded hashes, and have verification flags of 0 |
+| `check_system.py` | A `user` build with SELinux enforcing, no root tools, and no public test keys on apps or modules |
+| `check_ota.py` | The update is signed by us, its hashes match the checked images, and it contains only the 16 expected partitions, with no firmware |
+
+`scripts/stock_baseline.json` holds the values from OxygenOS 17.0.2.301 (CPH2747) that these compare against.
+
+## Known gaps
+
+- **pvmfw:** the outer signature may use Android's public test key. This is the only exception allowed. It is printed and saved as `known_exceptions` in the report. See below.
+- **Assumed sizes:** the three `vbmeta` limits (64 KiB) are assumed and the `pvmfw` limit (1 MiB) is LineageOS's value. Neither was read from the phone.
+- **Driver order:** dependency order is not required, because OnePlus's own lists do not follow it either.
+- **Real files:** the update and startup-image checks were tried on OnePlus's files. No finished build of ours exists, so the whole set has run only on small made-up releases.
+- **Starting up:** no offline check can show that the phone starts, or that calls, cameras or banking apps work.
+
+## pvmfw
+
+`pvmfw` is a small program that starts protected virtual machines, which are kept separate even from Android. It involves three different things:
+
+| What | What it protects | What we require |
+|---|---|---|
+| Its hash in `vbmeta_system` | Shows whether `pvmfw` was changed after signing | Must match, and `vbmeta_system` must be signed by us |
+| The guest key stored **inside** it | Decides which virtual machines it will start as protected | Must be our key and no other. A public test key here **fails** |
+| Its own outer signature | Very little here, because the hash above is what our startup images refer to | Ours or none. Android's `testkey_rsa4096` is reported as a known exception. Any other key **fails** |
+
+The guest key matters most. With a public test key inside, anyone could sign a virtual machine that `pvmfw` would accept. Android's signing tool replaces that key with ours, and the check confirms it. Our first version of this check looked only at the outer signature and accepted any key there.
+
+From the code, the signing tool should also remove the outer test signature when it rebuilds the image, so the exception may never appear. That is unproven until we have a real build.
+
+**Should we leave `pvmfw` out? No.**
+
+- The phone would keep OnePlus's copy, which trusts only OnePlus's guest key. We confirmed that key is inside the stock image. Virtual machines signed by us would then not start as protected.
+- The other slot would keep a copy from an older version.
+- `vbmeta_system` would no longer cover it.
+- LineageOS ships its own `pvmfw` on this phone, so including it is the tested arrangement.
+
+With the bootloader unlocked, none of this stops someone who has the phone in their hands from replacing these images.

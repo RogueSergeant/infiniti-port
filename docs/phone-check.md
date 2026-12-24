@@ -1,0 +1,28 @@
+# One-time phone check
+
+One script reads everything we still need from the phone, so you should only be asked once. 📱 **It touches the phone but only reads.** It has been tested against a stand-in phone, and **has not been run on the real one**. Ask before running it.
+
+## What it answers
+
+1. **Does slot B hold 17.0.2.301 firmware?** It compares all 41 firmware partitions and 9 startup partitions in both slots with our saved copies.
+2. **How big are `vbmeta`, `vbmeta_system`, `vbmeta_vendor` and `pvmfw`?** This replaces our assumed sizes.
+3. **Can slot B still start, and has the last update finished merging?**
+4. **Which firmware versions are on each slot, and what is their downgrade-protection number?**
+5. **Is the original 17.0.2.301 package still on the phone, and does it forbid reinstalling?**
+6. **Does the phone support protected virtual machines?**
+
+**Not read:** the downgrade number fixed in the chip. We know of no safe way to read it from Android. The script also leaves out the serial number, your files' names, and your phone's unique partitions (`persist` and modem calibration).
+
+## How to run it
+
+1. Turn on USB debugging, connect the phone to the Mac, and allow root for the shell when asked.
+2. Run:
+
+   ```
+   python3 scripts/read_phone.py STOCK_IMAGES_DIR NEW_OUTPUT_FILE
+   ```
+
+   `STOCK_IMAGES_DIR` is the folder of saved 17.0.2.301 images. Save the output in the private folder, not in this project.
+3. Turn USB debugging off again.
+
+It should take a few minutes at most. `boot` in slot A is expected to differ while the phone is rooted. Any difference in slot A's **firmware** is unexpected: stop and look into it.

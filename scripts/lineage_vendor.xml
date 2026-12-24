@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- OnePlus files for the LineageOS build. LineageOS's own list, lineage_sources.xml, leaves them out. -->
+<manifest>
+  <remote name="muppets" fetch="https://github.com/" />
+  <project path="vendor/oneplus/infiniti" name="TheMuppets/proprietary_vendor_oneplus_infiniti" remote="muppets" revision="1b3daa44de2c3a0addfacf037b9e5a0b4f71484b" upstream="refs/heads/lineage-24.0" clone-depth="1" />
+  <project path="vendor/oneplus/sm8850-common" name="TheMuppets/proprietary_vendor_oneplus_sm8850-common" remote="muppets" revision="ce9ff01cb5d4d2e009904b7e276af36e35f6bb91" upstream="refs/heads/lineage-24.0" clone-depth="1" />
+</manifest>
