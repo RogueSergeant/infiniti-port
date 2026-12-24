@@ -23,7 +23,8 @@ clang=$root/prebuilts/clang/host/linux-x86/clang-r536225
 rust=$root/prebuilts/rust/linux-x86/1.82.0.p2
 export PATH=$clang/bin:$rust/bin:$root/prebuilts/clang-tools/linux-x86/bin:/usr/sbin:/usr/bin:/sbin:/bin
 export LIBCLANG_PATH=$clang/lib
-export PAHOLE=$root/prebuilts/kernel-build-tools/linux-x86/bin/pahole
+pahole=$root/prebuilts/kernel-build-tools/linux-x86/bin/pahole
+"$pahole" --version
 grep -qx CLANG_VERSION=r536225 "$common/build.config.constants"
 grep -qx RUSTC_VERSION=1.82.0.p2 "$common/build.config.constants"
 
@@ -38,7 +39,8 @@ export SOURCE_DATE_EPOCH
 KBUILD_BUILD_TIMESTAMP=$(LC_ALL=C date -u -d "@$SOURCE_DATE_EPOCH")
 export KBUILD_BUILD_TIMESTAMP
 
-kmake() { make -C "$common" O="$out" -j"$(nproc)" "$@"; }
+# The Makefile sets PAHOLE itself, so only the command line can override it.
+kmake() { make -C "$common" O="$out" PAHOLE="$pahole" -j"$(nproc)" "$@"; }
 
 # The unmodified tree must resolve to 39-bit, whatever the stage.
 kmake gki_defconfig
