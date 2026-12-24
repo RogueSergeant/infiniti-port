@@ -72,6 +72,9 @@ The build reads LineageOS's load lists in the device tree, not the ones the kern
 
 - **Later start:** `bcl_soc`, which helps limit battery current, loads from `vendor_dlkm`. Stock loads it a little earlier, from the startup image.
 - **Ours only:** eight Google drivers from `system_dlkm`, such as `efivarfs` and `pstore_blk`. Google's list loads them and OnePlus's does not.
+- **In no load list:** 51 more drivers ship in `vendor_dlkm`, as LineageOS does. Two are needed by listed drivers: `wcd937x_dlkm` (audio) and `qcom-spmi-wled` (camera).
+
+**At the first start,** compare the loaded drivers (`/proc/modules`) with stock's list and the table above. Explain anything else that is missing. Also check the log for `oplus_icc_mcu` or its chip, `icc_mcu_dev`, and watch the temperature under a long load, because `cpufreq_bouncing` is absent.
 
 ## What differs from LineageOS
 
