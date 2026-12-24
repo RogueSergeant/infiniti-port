@@ -110,7 +110,7 @@ def make_boot(kernel):
 
 # Verified boot images
 
-def make_images(folder, keys, avbtool, kernel=None, flags=0, chains=None):
+def make_images(folder, keys, avbtool, kernel=None, flags=0, chains=None, pvmfw_signer=None, guest_key=None):
     folder.mkdir(parents=True)
     key, public = keys / "avb.pem", keys / "avb_pkmd.bin"
     sign = ["--key", key, "--algorithm", "SHA256_RSA4096"]
@@ -121,10 +121,12 @@ def make_images(folder, keys, avbtool, kernel=None, flags=0, chains=None):
     contents = {"boot": make_boot(kernel or make_image())}
     for name in ("dtbo", "recovery", "init_boot", "vendor_boot", "pvmfw"):
         contents[name] = hashlib.sha256(name.encode()).digest() * 256
+    contents["pvmfw"] += (guest_key or public).read_bytes() + b"end"
+    pvmfw_sign = ["--key", pvmfw_signer, "--algorithm", "SHA256_RSA4096"] if pvmfw_signer else []
     for name, data in contents.items():
         (folder / f"{name}.img").write_bytes(data)
         avb("add_hash_footer", "--image", folder / f"{name}.img", "--partition_name", name, "--partition_size", 1 << 20,
-            *(sign if name in CHAINS else []))
+            *(sign if name in CHAINS else pvmfw_sign if name == "pvmfw" else []))
     trees = ("system", "system_ext", "product", "odm", "vendor", "system_dlkm", "vendor_dlkm")
     for name in trees:
         (folder / f"{name}.img").write_bytes(hashlib.sha256(name.encode()).digest() * 256)

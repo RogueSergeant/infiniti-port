@@ -113,3 +113,54 @@ def test_sizes():
     group = check_avb.BASELINE["super_group_size"]
     assert check_avb.check_sizes({"system": group - 5, "odm": 5}) == []
     assert "total" in check_avb.check_sizes({"system": group - 5, "odm": 6})[0]
+
+
+def key_sha1(keys):
+    return check_avb.hashlib.sha1((keys / "avb_pkmd.bin").read_bytes()).hexdigest()
+
+
+def pvmfw_images(tmp_path, keys, avbtool, **options):
+    return rf.make_images(tmp_path / "pvmfw", keys, avbtool, **options)
+
+
+def test_only_the_guest_key_inside_pvmfw_is_read(images, keys, other_keys, avbtool, tmp_path):
+    assert check_avb.embedded_keys(images / "pvmfw.img") == {key_sha1(keys)}
+    signed = pvmfw_images(tmp_path, keys, avbtool, pvmfw_signer=other_keys / "avb.pem")
+    assert check_avb.embedded_keys(signed / "pvmfw.img") == {key_sha1(keys)}
+    with pytest.raises(ValueError):
+        (tmp_path / "plain.img").write_bytes(bytes(5000))
+        check_avb.embedded_keys(tmp_path / "plain.img")
+
+
+def test_pvmfw_signed_by_us_or_unsigned_needs_no_exception(images, keys, avbtool, tmp_path):
+    ours = pvmfw_images(tmp_path, keys, avbtool, pvmfw_signer=keys / "avb.pem")
+    for folder in (images, ours):
+        assert problems(folder, avbtool, keys) == "" and check_avb.known_exceptions(folder, avbtool) == []
+
+
+def test_exact_public_key_on_pvmfw_is_reported(keys, other_keys, avbtool, tmp_path, monkeypatch):
+    folder = pvmfw_images(tmp_path, keys, avbtool, pvmfw_signer=other_keys / "avb.pem")
+    monkeypatch.setitem(check_avb.PUBLIC_KEYS, "avb_sha1", {key_sha1(other_keys): "testkey_rsa4096"})
+    assert problems(folder, avbtool, keys) == ""
+    assert "public test key (testkey_rsa4096)" in check_avb.known_exceptions(folder, avbtool)[0]
+
+
+@pytest.mark.parametrize("known,text", [({}, "pvmfw: signed with an unknown key"), ("testkey_rsa8192", "pvmfw: signed with a public test key")])
+def test_any_other_key_on_pvmfw_fails(keys, other_keys, avbtool, tmp_path, monkeypatch, known, text):
+    folder = pvmfw_images(tmp_path, keys, avbtool, pvmfw_signer=other_keys / "avb.pem")
+    monkeypatch.setitem(check_avb.PUBLIC_KEYS, "avb_sha1", {key_sha1(other_keys): known} if known else {})
+    assert text in problems(folder, avbtool, keys) and check_avb.known_exceptions(folder, avbtool) == []
+
+
+def test_exception_is_only_for_pvmfw():
+    test_key = next(k for k, v in check_avb.PUBLIC_KEYS["avb_sha1"].items() if v == "testkey_rsa4096")
+    details = {"boot": {"flags": 0, "key": test_key, "covers": {}, "chains": {}, "algorithm": "SHA256_RSA4096"}}
+    assert "boot: signed with a public test key" in check_avb.check_layout(details, "ours")
+
+
+@pytest.mark.parametrize("public,text", [(True, "guests signed with a public test key"), (False, "guests signed with an unknown key")])
+def test_wrong_guest_key_fails(keys, other_keys, avbtool, tmp_path, monkeypatch, public, text):
+    folder = pvmfw_images(tmp_path, keys, avbtool, guest_key=other_keys / "avb_pkmd.bin")
+    monkeypatch.setitem(check_avb.PUBLIC_KEYS, "avb_sha1", {key_sha1(other_keys): "testkey_rsa4096"} if public else {})
+    found = problems(folder, avbtool, keys)
+    assert text in found and "does not contain our key" in found

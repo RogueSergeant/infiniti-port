@@ -29,12 +29,16 @@ def main():
         "system contents": system,
         "update package": check_ota.check(args.ota, top / "IMAGES", keys / "releasekey.x509.pem"),
     }
-    report = {"passed": not any(results.values()), "problems": results, "signed_by_their_own_maker": others}
+    exceptions = [] if results["verified boot and sizes"] else check_avb.known_exceptions(top / "IMAGES", args.avbtool)
+    report = {"passed": not any(results.values()), "problems": results, "known_exceptions": exceptions,
+              "signed_by_their_own_maker": others}
     pathlib.Path(args.report).write_text(json.dumps(report, indent=1) + "\n")
     for name, problems in results.items():
         print(f"{'FAIL' if problems else 'OK  '}  {name}")
         for problem in problems:
             print(f"      {problem}")
+    for item in exceptions:
+        print(f"Known exception: {item}")
     print(f"{len(others)} files are signed by their own maker, listed in {args.report}")
     sys.exit(not report["passed"])
 

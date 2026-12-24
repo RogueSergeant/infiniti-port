@@ -128,7 +128,20 @@ def check_all(release, keys, avbtool):
 def test_whole_release_passes(release, keys, avbtool):
     result, report = check_all(release, keys, avbtool)
     assert result.returncode == 0, result.stdout + result.stderr
-    assert report["passed"]
+    assert report["passed"] and report["known_exceptions"] == []
+
+
+def test_whole_release_shows_the_known_exception(release, keys, avbtool, monkeypatch):
+    # Real public key, but no private half here, so only the reporting is replaced.
+    monkeypatch.setattr(sys, "argv", ["x", str(release / "target"), str(release / "ota.zip"), "--keys", str(keys), "--avbtool", str(avbtool),
+                                      "--kernel", str(release / "kernel"), "--module-lists", str(release / "lists"),
+                                      "--report", str(release / "report.json")])
+    import check_release
+    monkeypatch.setattr(check_release.check_avb, "known_exceptions", lambda *_: ["pvmfw: test"])
+    with pytest.raises(SystemExit) as result:
+        check_release.main()
+    assert not result.value.code
+    assert json.loads((release / "report.json").read_text())["known_exceptions"] == ["pvmfw: test"]
 
 
 def test_whole_release_reports_every_kind_of_problem(release, keys, avbtool):

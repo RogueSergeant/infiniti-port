@@ -16,11 +16,19 @@ There is no dependable rescue if the phone can no longer reach its bootloader sc
 
 ## Two questions to settle first
 
-**1. The other slot may hold old firmware.** The phone keeps two copies of everything, A and B. It runs from A, and B was last used by Android 16. An installer writes to the copy not in use, so our system could be paired with old firmware on B. That could stop it starting, or trip OnePlus's downgrade protection.
-
-LineageOS avoids this by writing firmware to both copies. We do not allow that. A safer idea is to let OxygenOS's own updater install the full 17.0.2.301 package again, so B gets it the official way. **We have not confirmed that OxygenOS allows this.** Do not install until B is known to hold 17.0.2.301.
+**1. The other slot probably holds old firmware.** The phone keeps two copies of everything, A and B. OxygenOS 17 runs from A. B was last used by OxygenOS 16, and an update package installs to B. **Do not install until B is known to hold 17.0.2.301.** The recommended way to get there is in [slots.md](slots.md).
 
 **2. LineageOS first, or straight to ours?** The plan is to test the hardware with a LineageOS we build ourselves, without its firmware. Never use LineageOS's official installer on this phone, because it writes `abl` and `xbl`. If our LineageOS build is not practical, the fallback is to skip it. [lineageos.md](lineageos.md) explains both.
+
+## Unresolved: trying our kernel first
+
+We wanted to start our kernel once with `fastboot boot`, without saving it. **There is no working method yet, so this is not a step.**
+
+- `fastboot boot` has worked on this phone with a kernel that uses OnePlus's own drivers.
+- Ours needs its own matching drivers, which sit in `vendor_boot`, `vendor_dlkm` and `system_dlkm`. `fastboot boot` with a boot image does not replace those.
+- So a failed trial would not show whether our kernel is bad, and OxygenOS is not expected to run with it.
+
+Without this trial, the first real test of our kernel is starting recovery in step 5, after six partitions have been written. All six can be put back from the bootloader.
 
 ## Before the day
 
@@ -44,19 +52,18 @@ Unpack `images.zip`. Use the files from the build that passed every check. Charg
 
 1. 📱 Restart to the bootloader (`adb reboot bootloader`). Run `fastboot getvar current-slot` and write down the answer.
 2. 📱 **Prove we can restore first.** Flash the stock `boot`, start OxygenOS, and check that it works. Go no further if this fails.
-3. 📱🧨 **LineageOS test.** Do steps 5 to 9 below with the files from `lineage-signed`, then check calls, Wi-Fi, cameras, fingerprint and charging. **This deletes everything on the phone.** Use only a build that passed `lineage-check`. If you are using the fallback, skip this step.
-4. 📱 **Try our kernel without saving it,** stage A and then C, using `fastboot boot`. It has worked on this phone with a stock-style kernel. Our kernel also needs its own drivers, so OxygenOS is not expected to run with it. Only starting to recovery counts here, and how to do that without writing anything is **not worked out yet**.
-5. 📱 Restart to the bootloader and put our starting files on. After this OxygenOS will probably not start:
+3. 📱🧨 **LineageOS test.** Do steps 4 to 8 below with the files from `lineage-signed`, then check calls, Wi-Fi, cameras, fingerprint and charging. **This deletes everything on the phone.** Use only a build that passed `lineage-check`. If you are using the fallback, skip this step.
+4. 📱 Restart to the bootloader and put our starting files on. After this OxygenOS will probably not start:
 
    ```
    for p in boot dtbo init_boot vbmeta vendor_boot recovery; do fastboot flash $p $p.img || break; done
    ```
 
    If any line fails, stop and use "The way back".
-6. 📱 Choose recovery with the volume keys. **If it does not start, stop and use "The way back".**
-7. 📱🧨 In recovery choose **Factory reset**, then **Format data**. **This deletes everything on the phone.**
-8. 📱 Choose **Apply update**, then **Apply from ADB**, and run `adb sideload ota.zip`. Recovery must accept it without a signature warning.
-9. 📱 Restart. The first start can take several minutes. An orange warning about the unlocked bootloader is normal. If nothing changes after 15 minutes, or the phone gets hot, turn it off and use "The way back".
+5. 📱 Choose recovery with the volume keys. **If it does not start, stop and use "The way back".**
+6. 📱🧨 In recovery choose **Factory reset**, then **Format data**. **This deletes everything on the phone.**
+7. 📱 Choose **Apply update**, then **Apply from ADB**, and run `adb sideload ota.zip`. Recovery must accept it without a signature warning.
+8. 📱 Restart. The first start can take several minutes. An orange warning about the unlocked bootloader is normal. If nothing changes after 15 minutes, or the phone gets hot, turn it off and use "The way back".
 
 ## Test, in this order
 

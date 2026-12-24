@@ -42,7 +42,7 @@ inputs() {
     system) echo device/apply.sh device patches hosts ;;
     lineage-sources) echo scripts/lineage_sources.xml scripts/lineage_vendor.xml ;;
     lineage-system) echo scripts/lineage_sources.xml ;;
-    lineage-check) echo scripts/check_ota.py scripts/check_avb.py scripts/sparse.py scripts/stock_baseline.json ;;
+    lineage-check) echo scripts/check_ota.py scripts/check_avb.py scripts/sparse.py scripts/stock_baseline.json scripts/public_test_keys.json ;;
     sign | lineage-sign) echo scripts/sign.sh scripts/sign_inside.sh scripts/sign_args.py scripts/check_keys.sh ;;
     check) echo scripts/check_release.py scripts/check_avb.py scripts/check_modules.py scripts/check_ota.py \
       scripts/check_system.py scripts/sparse.py scripts/elf64.py scripts/stock_baseline.json scripts/public_test_keys.json ;;
