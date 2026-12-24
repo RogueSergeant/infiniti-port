@@ -59,7 +59,7 @@ Charge the phone above 60%. Unpack `images.zip` into a new, empty folder called 
 python3 scripts/check_report.py report.json signed images
 ```
 
-It must say `Every check passed` and `Build: ours`. For the LineageOS test, use `lineage-report.json`, `lineage-signed` and its own unpacked images, and look for `Build: LineageOS user`. **If it says `Do not install`, stop.**
+It must say `Every check passed` and `Build: ours, with the ad list`. For the LineageOS test, use `lineage-report.json`, `lineage-signed` and its own unpacked images, and look for `Build: LineageOS user`. **If it says `Do not install`, stop.**
 
 1. 📱 Restart to the bootloader (`adb reboot bootloader`). Run `fastboot getvar current-slot` and write down the answer.
 2. 📱 **Prove we can restore first.** Flash the stock `boot`, start OxygenOS, and check that it works. Go no further if this fails.
@@ -105,7 +105,7 @@ A stopped update shows as error 5 (`kPostinstallRunnerError`). This comes from t
 5. Ads blocked with the VPN on, and nothing leaking with it off
 6. One of our own updates
 
-**If a bank app fails, try it again without the ad list before deciding anything.** The list blocks some services that apps can use for fraud checks and messages, such as Braze and possibly Sift and Forter. The list is built into the system, so the surest way is an update of ours built without it, which does not wipe the phone. `build.sh` has no switch for that yet, so prepare it before the day. If the app works without the list, the list is the problem, not the build.
+**If a bank app fails, try it again without the ad list before deciding anything.** The list blocks some services that apps can use for fraud checks and messages, such as Braze and possibly Sift and Forter. The list is built into the system, so this needs an update of ours [built without it](bazzite-day.md#build-without-the-ad-list). It installs over the first one and does not wipe the phone. If the app works without the list, the list is the problem, not the build.
 
 These tests are on our own build. **Go back if** either bank still fails without the ad list, emergency calling cannot be confirmed, encryption or charging fails, SELinux would have to be weakened, or the phone keeps restarting.
 

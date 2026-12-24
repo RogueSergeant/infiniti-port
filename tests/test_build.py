@@ -48,6 +48,11 @@ def project(tmp_path):
     script("patches/a.patch", "x")
     script("hosts/hosts", "x")
     script("device/apply.sh", f'''echo apply "$1" >> {log}
+hosts=$1/system/core/rootdir/etc/hosts
+# Like the real one, this refuses a tree that something else changed.
+[ "$1" = --firmware-only ] || {{ [ "$(cat "$hosts")" = original ] || {{ [ "$(cat "$hosts")" = "ad list" ] && [ -e {tmp_path}/applied ]; }} ||
+  {{ echo "has changes that are not from this script" >&2; exit 1; }}
+  echo "ad list" > "$hosts"; touch {tmp_path}/applied; }}
 [ "$1" != --firmware-only ] || {{ cd "$2/{VENDOR}" && rm -f Android.mk BoardConfigVendor.mk; exit; }}
 mkdir -p "$1/build"
 ''')
@@ -61,7 +66,7 @@ mkdir -p "$1/build"
     script("scripts/sign.sh", f'echo sign >> {log}\nmkdir "$3"\ncp "$1/target_files.zip" "$3"\n')
     # Writes a report that passes, unless told to fail.
     script("scripts/check_release.py", f"import os, sys\nopen({str(log)!r}, 'a').write(' '.join(['release', *sys.argv[sys.argv.index('--lineage'):][:2]]) + '\\n' "
-           f"if '--lineage' in sys.argv else 'release\\n')\nos.path.exists({str(tmp_path / 'bad-ota')!r}) and sys.exit(1)\n"
+           f"if '--lineage' in sys.argv else 'release' + ' no ad list' * ('--no-ad-list' in sys.argv) + '\\n')\nos.path.exists({str(tmp_path / 'bad-ota')!r}) and sys.exit(1)\n"
            "open(sys.argv[sys.argv.index('--report') + 1], 'w').write('passed')\n")
     return top
 
@@ -76,11 +81,12 @@ def build(project, tmp_path):
 echo repo $1 >> {log}
 mkdir -p build .repo/manifests
 [ -d .repo/manifests/.git ] || git init -q .repo/manifests
+case $PWD in */grapheneos) [ -d system ] || cp -R {tmp_path}/core-tree/. .;; esac
 case $PWD in */lineage) [ -d vendor ] || cp -R {tmp_path}/lineage-tree/. .;; esac
 cat > build/envsetup.sh <<'X'
 false
 lunch() {{ product=${{1%%-*}}; [ "$1" != broken ] && echo lunch $1 >> {log}; }}
-m() {{ echo m "$@" >> {log}; [ ! -e {tmp_path}/fail-m ] || return 1
+m() {{ echo m "$@" >> {log}; [ ! -e system ] || echo "hosts $(cat system/core/rootdir/etc/hosts)" >> {tmp_path}/built; [ ! -e {tmp_path}/fail-m ] || return 1
   a=out/target/product/infiniti/obj/PACKAGING/target_files_intermediates; b=out/host/linux-x86/obj/ETC/otatools-package_x
   mkdir -p $a $b; cp {tmp_path}/small.zip $a/$product-target_files.zip; cp {tmp_path}/small.zip $b/otatools-package_x; }}
 X
@@ -98,6 +104,11 @@ X
             (tree / folder / name).write_text(text)
         for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "t"]):
             rf.run("/usr/bin/git", "-C", tree / folder, *args)
+    core = tmp_path / "core-tree/system/core"
+    (core / "rootdir/etc").mkdir(parents=True)
+    (core / "rootdir/etc/hosts").write_text("original\n")
+    for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "t"]):
+        rf.run("/usr/bin/git", "-C", core, *args)
     env = {**os.environ, "PATH": f"{tools}:{os.environ['PATH']}", "BUILD_TEST": "1", "BUILD_LOCK": str(tmp_path / "lock"),
            "KEY_PASSPHRASE": "x"}
 
@@ -180,6 +191,66 @@ def test_sources_are_checked_before_the_long_build(build, tmp_path, broken, step
     result = build()
     assert finished(result) == STAGES[6:]
     assert result.log.index("module names grapheneos") < result.log.index("lunch infiniti-cur-user")
+
+
+def test_leaving_out_the_ad_list(build, tmp_path):
+    """Only the hosts file differs, and the build can go back and forth."""
+    def built():
+        return (tmp_path / "built").read_text().splitlines()[-1]
+    normal = build()
+    assert normal.returncode == 0 and built() == "hosts ad list" and normal.log[-1] == "release"
+    without = build("--no-ad-list")
+    assert without.returncode == 0, without.stdout
+    assert finished(without) == ["system", "sign", "check"] and built() == "hosts original" and without.log[-1] == "release no ad list"
+    start = next(i for i, line in enumerate(normal.log) if line.startswith("apply "))
+    assert without.log[:-1] == normal.log[start:-1]
+    assert finished(build("--no-ad-list")) == []
+    assert "check: would run" in build("--dry-run").stdout and "check: done" in build("--no-ad-list", "--dry-run").stdout
+    # A failed build must not leave the source code in a state that the next one refuses.
+    (tmp_path / "fail-m").touch()
+    assert build().returncode != 0 and build("--no-ad-list").returncode != 0
+    (tmp_path / "fail-m").unlink()
+    again = build()
+    assert again.returncode == 0 and built() == "hosts ad list" and again.log[-1] == "release"
+
+
+def test_the_real_apply_script_accepts_the_switch(tmp_path):
+    """apply.py refuses source code it does not recognise, so the list must go back exactly as it was."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("apply_port", rf.ROOT / "device/apply.py")
+    port = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(port)
+    core, work = tmp_path / "src/system/core", tmp_path / "work"
+    (core / "rootdir/etc").mkdir(parents=True)
+    work.mkdir()
+    hosts = core / "rootdir/etc/hosts"
+    hosts.write_text("original\n")
+    for args in (["init", "-q"], ["add", "."], ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "t"]):
+        rf.run("git", "-C", core, *args)
+    pin = port.git(core, "rev-parse", "HEAD").strip()
+    hosts.write_text("ad list\n")
+    applied = port.snapshot(core)
+    text = (rf.ROOT / "scripts/build.sh").read_text()
+    functions = text[text.index("remove_ad_list() {"):text.index("run_system() {")]
+    def step(name):
+        subprocess.run(["bash", "-euc", f"src={tmp_path}/src work={work}\n{functions}\n{name}"], check=True)
+    step("restore_ad_list")
+    assert port.check_repo(core, pin, applied)
+    step("remove_ad_list")
+    assert hosts.read_text() == "original\n"
+    step("restore_ad_list")
+    assert hosts.read_text() == "ad list\n" and port.check_repo(core, pin, applied)
+    # Any other change is still refused.
+    step("remove_ad_list")
+    (core / "other").write_text("x")
+    step("restore_ad_list")
+    with pytest.raises(port.ApplyError):
+        port.check_repo(core, pin, applied)
+
+
+def test_lineage_has_no_ad_list_option(build):
+    result = build("--lineage", "--no-ad-list")
+    assert result.returncode != 0 and "only for our own build" in result.stderr and result.log == []
 
 
 def test_failed_android_build_stops(build, tmp_path):

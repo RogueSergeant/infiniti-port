@@ -97,6 +97,18 @@ bash scripts/build.sh WORK_DIR KEYS_DIR
 - It pauses at `sign` for the passphrase, so the full run is not completely unattended. Setting `KEY_PASSPHRASE` avoids that but is less safe.
 - For a later update, delete `WORK_DIR/build_number` first, so the phone sees the new build as newer.
 
+### Build without the ad list
+
+Only needed if a bank app fails on our build, to find out whether the ad list is the cause.
+
+1. Copy `WORK_DIR/signed` and `WORK_DIR/report.json` somewhere safe, because the next build replaces them.
+2. Delete `WORK_DIR/build_number`, as for any update.
+3. Run `bash scripts/build.sh --no-ad-list WORK_DIR KEYS_DIR`. It repeats only `system`, `sign` and `check`.
+
+The source code and settings are the same, except for the hosts file. `check_report.py` then says `Build: ours, without the ad list`.
+
+To go back, delete `build_number` again and build without the option. Install that new build, not the copy from step 1: the phone refuses builds older than the one it has.
+
 ## 5. Build LineageOS without its firmware
 
 This separate build is for the hardware and bank checks on install day. Do not download LineageOS's official installer instead: [it writes the bootloader](lineageos.md).

@@ -47,5 +47,6 @@ if __name__ == "__main__":
     found = check(*sys.argv[1:])
     if found:
         sys.exit("\n".join(["Do not install.", *found]))
-    kind = json.loads(pathlib.Path(sys.argv[1]).read_text())["build"]
+    report = json.loads(pathlib.Path(sys.argv[1]).read_text())
+    kind = report["build"] + {True: ", with the ad list", False: ", without the ad list"}.get(report.get("ad_list"), "")
     print(f"Every check passed, and these are the files that were checked. Build: {kind}")

@@ -301,12 +301,13 @@ def test_whole_release_reports_every_kind_of_problem(release, keys, avbtool, tmp
     (release / "target/SYSTEM/xbin").mkdir()
     (release / "target/SYSTEM/xbin/su").write_text("")
     (release / "target/IMAGES/abl.img").write_bytes(b"x")
+    (release / "target/SYSTEM/etc/hosts").unlink()
     rf.make_ota(release / "signed/ota.zip", release / "images", keys, extra_images=["abl"])
     (release / "signed/images.zip").write_bytes(b"x")
     (release / "target/VENDOR_DLKM/lib/modules/modules.load").write_text("")
     result, report = check_all(release, keys, avbtool)
     assert result.returncode == 1 and not report["passed"]
-    assert all(report["problems"].values()) and len(report["problems"]) == 8
+    assert all(report["problems"].values()) and len(report["problems"]) == 9
 
 
 @pytest.mark.parametrize("parts,kind,text", [
@@ -345,6 +346,32 @@ def test_lineage_release_gets_the_same_checks(release, keys, avbtool, name, data
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
     assert check_all(release, keys, avbtool, "--lineage", "user")[1]["problems"][kind]
+
+
+def test_build_without_the_ad_list(release, keys, avbtool):
+    """The report must say which kind it is, and each kind must be what it claims."""
+    ours = ("--kernel", release / "kernel")
+    assert check_all(release, keys, avbtool)[1]["ad_list"] is True
+    assert "Build: ours, with the ad list" in confirm(release)[1]
+    assert "the ad list is still in" in "".join(check_all(release, keys, avbtool, *ours, "--no-ad-list")[1]["problems"]["ad list"])
+    (release / "target/SYSTEM/etc/hosts").write_text(rf.ORIGINAL_HOSTS)
+    assert "the ad list is missing" in "".join(check_all(release, keys, avbtool)[1]["problems"]["ad list"])
+    result, report = check_all(release, keys, avbtool, *ours, "--no-ad-list")
+    assert result.returncode == 0 and report["passed"] and report["ad_list"] is False
+    assert "Build: ours, without the ad list" in confirm(release)[1]
+
+
+@pytest.mark.parametrize("text", [rf.AD_LIST + "203.0.113.5 bank.example.com\n", rf.AD_LIST.replace("127.0.0.1       localhost\n", ""), "junk\n" * 9000, ""])
+def test_damaged_hosts_file(release, keys, avbtool, text):
+    (release / "target/SYSTEM/etc/hosts").write_text(text)
+    for more in ((), ("--no-ad-list",)):
+        assert check_all(release, keys, avbtool, "--kernel", release / "kernel", *more)[1]["problems"]["ad list"]
+
+
+def test_lineage_never_takes_the_ad_list_option(release, keys, avbtool):
+    args = options(release, keys, avbtool, "--lineage", "user", "--no-ad-list")
+    result = subprocess.run([sys.executable, rf.ROOT / "scripts/check_release.py", *args], capture_output=True, text=True)
+    assert result.returncode == 2 and not (release / "report.json").exists()
 
 
 def change_images_zip(release, change):

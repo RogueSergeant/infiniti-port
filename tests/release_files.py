@@ -305,6 +305,10 @@ ROLLBACK_RULES = ("(allow postinstall_202604 block_device_202604 (dir (search)))
                   "(allow postinstall_202604 vendor_custom_ab_block_device (blk_file (ioctl read getattr lock open)))\n")
 
 
+ORIGINAL_HOSTS = "127.0.0.1       localhost\n::1             ip6-localhost\n"
+AD_LIST = ORIGINAL_HOSTS + "\n# Blocklist\n" + "".join(f"0.0.0.0 ad{i}.example.com\n:: ad{i}.example.com\n" for i in range(5000))
+
+
 def make_target_files(top, keys, images, kernel, avbtool):
     def write(name, text):
         (top / name).parent.mkdir(parents=True, exist_ok=True)
@@ -325,6 +329,7 @@ def make_target_files(top, keys, images, kernel, avbtool):
     (top / "ODM/etc/selinux/precompiled_sepolicy").write_bytes(make_policy(["init", "vendor_modem"]))
     (top / "RECOVERY/RAMDISK/sepolicy").write_bytes(make_policy(["init"]))
     write("ODM/bin/xbl_config_arb_check", "program")
+    write("SYSTEM/etc/hosts", AD_LIST)
     write("OTA/android-info.txt", "require board=canoe\n")
     write("META/fastboot-info.txt", "version 1\n")
     write("VENDOR_BOOT/vendor_bootconfig", "androidboot.hardware=qcom\n")
