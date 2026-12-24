@@ -115,4 +115,5 @@ Differences from LineageOS's own build:
 GitHub run 51582652452 (commit a256aa6) built stages A, B and C. A and B have 39-bit addresses and 3 page table levels, C has 48-bit and 4 levels, and all use 4K pages. This proves they compile, not that they start.
 
 - All three have the same 19,793 exported symbols. A and B have identical checksums. Stage C changes 10,158 of them, so drivers built for A or B will not load on C: every driver must be rebuilt.
-- Two symbols that stock drivers use are not in the core kernel: `free_zram_is_ok` and `__tracepoint_android_vh_sca_migrate_same`. Only the full build can show whether LineageOS's drivers need them.
+- One symbol that stock drivers import is missing: `__tracepoint_android_vh_sca_migrate_same`, a scheduler hook Google added after our base (it is in `android16-6.12-2026-09`). Only OnePlus's `oplus_bsp_sched_ext` imports it. LineageOS has neither that driver nor its source, so the port loses OnePlus's scheduler extension, as LineageOS does. `check_symbols.py` fails the build if anything else goes missing.
+- That run's report also names `free_zram_is_ok`. That was a mistake in our baseline, since fixed: OnePlus's own `zram.ko` provides it, not the core kernel.

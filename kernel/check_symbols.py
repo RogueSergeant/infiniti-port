@@ -1,9 +1,14 @@
 """List symbols stock drivers import that this build does not export.
 
 Usage: check_symbols.py Module.symvers core_symbols_needed.txt
-This is a report, not a gate: our drivers are rebuilt from source.
+Prints each one, and fails on any that is not in KNOWN.
 """
 import sys
+
+
+# Google added this scheduler hook after our base. Of the stock drivers only
+# oplus_bsp_sched_ext uses it, and LineageOS does not build that driver.
+KNOWN = {"__tracepoint_android_vh_sca_migrate_same"}
 
 
 def exported(symvers):
@@ -15,9 +20,13 @@ def main():
     names = exported(symvers)
     if not names:
         sys.exit("no exported symbols")
-    for name in needed.split():
-        if name not in names:
-            print(name)
+    if not needed.split():
+        sys.exit("no needed symbols")
+    missing = [name for name in needed.split() if name not in names]
+    print(*missing, sep="\n")
+    new = [name for name in missing if name not in KNOWN]
+    if new:
+        sys.exit(f"{len(new)} symbols that stock drivers need are newly missing: {' '.join(new[:20])}")
 
 
 if __name__ == "__main__":

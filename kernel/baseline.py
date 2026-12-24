@@ -58,7 +58,6 @@ def main():
     if set(folders) != {"vendor_boot", "vendor_dlkm", "system_dlkm"}:
         sys.exit(__doc__)
     out.mkdir(parents=True, exist_ok=True)
-    core = {p.name for p in folders["system_dlkm"].rglob("*.ko")}
     imports, exports, versions = set(), set(), collections.Counter()
     for part, folder in folders.items():
         for load in sorted(folder.rglob("modules.load*")):
@@ -67,7 +66,8 @@ def main():
         for path in sorted(folder.rglob("*.ko")):
             wanted, offered, vermagic = read_module(path.read_bytes())
             versions[part, vermagic] += 1
-            if path.name not in core:
+            # Google's own drivers are built with the core kernel. A vendor driver of the same name is not.
+            if part != "system_dlkm":
                 imports |= wanted
                 exports |= offered
     needed = sorted(imports - exports)

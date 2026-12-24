@@ -318,7 +318,9 @@ def test_read_module():
 def test_baseline_then_symbol_report(tmp_path):
     parts = {"vendor_boot": {"v1.ko": module(["core_a", "from_v2"], [])},
              "vendor_dlkm": {"v2.ko": module(["core_b", "from_gki"], ["from_v2"])},
-             "system_dlkm": {"g.ko": module(["not_vendor"], ["from_gki"])}}
+             "system_dlkm": {"g.ko": module(["not_vendor"], ["from_gki"]), "zram.ko": module([], [])}}
+    # A vendor driver that shares its name with one of Google's still counts.
+    parts["vendor_dlkm"]["zram.ko"] = module(["core_z"], ["from_v2"])
     for part, files in parts.items():
         (tmp_path / part).mkdir()
         for name, data in files.items():
@@ -328,16 +330,25 @@ def test_baseline_then_symbol_report(tmp_path):
     out = tmp_path / "out"
     script = [sys.executable, "-I", str(KERNEL / "baseline.py"), str(out)]
     subprocess.run([*script, *(f"{p}={tmp_path / p}" for p in parts)], check=True)
-    assert (out / "core_symbols_needed.txt").read_text() == "core_a\ncore_b\nfrom_gki\n"
+    assert (out / "core_symbols_needed.txt").read_text() == "core_a\ncore_b\ncore_z\nfrom_gki\n"
     assert (out / "vendor_boot.modules.load").read_text() == "v1.ko\n"
-    assert (out / "vendor_dlkm.modules.dep").read_text() == "v2.ko: z.ko\n"
+    assert (out / "vendor_dlkm.modules.dep").read_text() == "v2.ko: z.ko\nzram.ko: z.ko\n"
     assert "vendor_boot 1 6.12 test" in (out / "vermagic.txt").read_text()
     assert subprocess.run([*script, f"vendor_boot={tmp_path / 'vendor_boot'}"], capture_output=True).returncode != 0
 
     symvers = tmp_path / "Module.symvers"
     symvers.write_text("0x1\tcore_a\tvmlinux\tEXPORT_SYMBOL\t\n0x2\tfrom_gki\tg\tEXPORT_SYMBOL_GPL\t\n")
     report = [sys.executable, "-I", str(KERNEL / "check_symbols.py"), str(symvers), str(out / "core_symbols_needed.txt")]
-    assert subprocess.run(report, check=True, capture_output=True, text=True).stdout == "core_b\n"
+    result = subprocess.run(report, capture_output=True, text=True)
+    assert result.returncode != 0 and result.stdout == "core_b\ncore_z\n" and "2 symbols" in result.stderr
+    needed = out / "core_symbols_needed.txt"
+    known, = check_symbols.KNOWN
+    needed.write_text(f"core_a\n{known}\n")
+    result = subprocess.run(report, capture_output=True, text=True)
+    assert result.returncode == 0 and result.stdout == known + "\n"
+    needed.write_text("")
+    assert subprocess.run(report, capture_output=True).returncode != 0
+    needed.write_text("core_a\n")
     symvers.write_text("")
     assert subprocess.run(report, capture_output=True).returncode != 0
 
