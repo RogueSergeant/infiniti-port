@@ -22,11 +22,12 @@ for tool in git python3 curl; do command -v "$tool" > /dev/null || fail "$tool i
 python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))' || fail "needs Python 3.12 or newer"
 
 mkdir -p "$2" "$3"
-work=$(realpath "$2")/kernel
+top=$(realpath "$2")
+work=$top/kernel
 out=$(realpath "$3")
 mkdir -p "$work"
 [ -z "$(ls -A "$out")" ] || [ -f "$out/.build_full" ] || fail "$out has files this script did not make"
-case "$out/" in "$work"/*) fail "OUT_DIR must be outside WORK_DIR/kernel" ;; esac
+case "$out/" in "$top"/*) fail "OUT_DIR must be outside WORK_DIR" ;; esac
 
 if [ $# -eq 4 ]; then
   python3 -I "$here/fetch.py" "$work" check
@@ -42,7 +43,7 @@ fi
 mode=full
 [ "${TRIM:-0}" != 1 ] || mode=trimmed
 python3 -I "$here/fetch.py" "$work" "$mode"
-python3 -I "$here/fetch.py" "$work/lists" lists
+python3 -I "$here/fetch.py" "$top/lists" lists
 
 if [ ${#stages[@]} -gt 0 ]; then
   "$here/apply.sh" "$work/common" "${stages[@]}"
@@ -54,17 +55,17 @@ if [ ${#stages[@]} -gt 0 ]; then
 fi
 
 # Same command as LineageOS's vendor/lineage/build/tasks/kernel.mk.
-python3 -I "$here/fetch.py" "$work" manifest > "$work/manifest.xml"
-dist=$work/dist
+python3 -I "$here/fetch.py" "$work" manifest > "$top/manifest.xml"
+dist=$top/dist
 rm -rf "$dist"
 (cd "$work" && ./tools/bazel \
-  --output_user_root="$work/bazel" --output_root="$work/bazel" \
+  --output_user_root="$top/bazel" --output_root="$top/bazel" \
   run --experimental_convenience_symlinks=ignore --cpu=arm64 \
-  --repo_manifest "$work:$work/manifest.xml" --config=stamp \
+  --repo_manifest "$work:$top/manifest.xml" --config=stamp \
   --//build/kernel/kleaf:allow_ddk_unsafe_headers \
   //vendor/oneplus/sm8850:canoe_perf_dist -- --destdir="$dist")
 
 find "$out" -mindepth 1 -delete
 touch "$out/.build_full"
-python3 "$here/collect.py" "$dist" "$work/lists" \
+python3 "$here/collect.py" "$dist" "$top/lists" \
   "$work/vendor/oneplus/sm8850-modules/qcom/opensource/audio-kernel/include/uapi/audio" "$out"

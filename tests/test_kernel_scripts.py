@@ -487,6 +487,12 @@ def test_build_full_keeps_folders_it_did_not_make(tmp_path):
     assert (tmp_path / "out/precious").exists()
 
 
+@pytest.mark.skipif(sys.platform != "linux", reason="build_full.sh needs Linux")
+def test_build_full_rejects_output_inside_the_work_folder(tmp_path):
+    result = subprocess.run([str(KERNEL / "build_full.sh"), "A", "work", "work/out"], cwd=tmp_path, capture_output=True, text=True)
+    assert result.returncode != 0 and "outside WORK_DIR" in result.stderr
+
+
 def test_committed_baseline_holds_names_only():
     files = sorted((KERNEL / "baseline").iterdir())
     assert files and all(f.suffix == ".txt" or ".modules." in f.name for f in files)

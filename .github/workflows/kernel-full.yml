@@ -29,18 +29,20 @@ jobs:
       - name: Check inputs
         run: kernel/build_full.sh A "$RUNNER_TEMP/work" "$RUNNER_TEMP/out" --dry-run
       - name: Build
+        timeout-minutes: 300
         env:
           TRIM: "1"
         run: |
           set -o pipefail
           mkdir -p results
           while sleep 60; do { date -u +%T; df -BM --output=avail / | tail -1; free -m | sed -n 2,3p; } >> results/usage.log; done &
+          trap 'kill $!' EXIT
           kernel/build_full.sh A "$RUNNER_TEMP/work" "$RUNNER_TEMP/out" 2>&1 | tee results/build.log
       - name: Report usage
         if: always()
         run: |
           tail -8 results/usage.log
-          sudo du -xsh "$RUNNER_TEMP"/work/kernel/* 2>/dev/null | sort -h | tail -20
+          sudo du -xsh "$RUNNER_TEMP"/work/* "$RUNNER_TEMP"/work/kernel/* 2>/dev/null | sort -h | tail -20
           if [ -f "$RUNNER_TEMP/out/kernel.release" ]; then
             (cd "$RUNNER_TEMP/out" && find . -type f -printf '%P\n' | LC_ALL=C sort | xargs sha256sum) > results/SHA256SUMS
             cp "$RUNNER_TEMP"/out/{kernel.release,Module.symvers,modules.load.*} results/

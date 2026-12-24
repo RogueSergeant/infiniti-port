@@ -109,3 +109,10 @@ Differences from LineageOS's own build:
 ## Baselines
 
 `baseline.py` reads the extracted `lib/modules` folders of `vendor_boot`, `vendor_dlkm` and `system_dlkm`. `core_symbols_needed.txt` lists what vendor drivers import and no other vendor driver provides, so it must come from `common`. Two kernel builds are present: the vendor drivers and Google's own modules have different version strings.
+
+## Core build results
+
+GitHub run 51582652452 (commit a256aa6) built stages A, B and C. A and B have 39-bit addresses and 3 page table levels, C has 48-bit and 4 levels, and all use 4K pages. This proves they compile, not that they start.
+
+- All three have the same 19,793 exported symbols. A and B have identical checksums. Stage C changes 10,158 of them, so drivers built for A or B will not load on C: every driver must be rebuilt.
+- Two symbols that stock drivers use are not in the core kernel: `free_zram_is_ok` and `__tracepoint_android_vh_sca_migrate_same`. Only the full build can show whether LineageOS's drivers need them.

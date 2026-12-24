@@ -50,6 +50,8 @@ jobs:
           get sepolicy "$RUNNER_TEMP/sepolicy" '/*'
           kernel/apply.sh "$RUNNER_TEMP/common" 01-flags 02-va48
           python3 -I kernel/check_flags.py "$RUNNER_TEMP/common" "$RUNNER_TEMP/base/core/java/com/android/internal/os/SELinuxFlags.java" "$RUNNER_TEMP/sepolicy"
+      - name: Dry run of the full build
+        run: kernel/build_full.sh C "$RUNNER_TEMP/work" "$RUNNER_TEMP/full" --dry-run
 
   build:
     needs: checks
