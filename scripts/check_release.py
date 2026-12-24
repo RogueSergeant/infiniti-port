@@ -1,7 +1,7 @@
 """Run every offline check on the signed files. All must pass before anything goes near the phone.
 
 SIGNED_DIR holds ota.zip, images.zip and target_files.zip. TARGET_FILES_DIR is target_files.zip, unpacked.
-Our own build needs --kernel. The LineageOS build we test with needs --lineage instead.
+Our own build needs --kernel and --source. The LineageOS build we test with needs --lineage instead.
 """
 import argparse
 import json
@@ -10,6 +10,7 @@ import sys
 
 import check_avb
 import check_boot
+import check_built
 import check_images
 import check_modules
 import check_ota
@@ -38,12 +39,15 @@ def main():
     build = parser.add_mutually_exclusive_group(required=True)
     build.add_argument("--kernel", help="kernel build folder")
     build.add_argument("--lineage", choices=("user", "userdebug"), help="kind of LineageOS build")
+    parser.add_argument("--source", help="Android source folder that our build was made in")
     parser.add_argument("--module-lists", required=True, help="LineageOS sm8850-common folder")
     parser.add_argument("--report", required=True)
     parser.add_argument("--no-ad-list", action="store_true", help="our build was made without the ad list")
     args = parser.parse_args()
     if args.lineage and args.no_ad_list:
         parser.error("--no-ad-list is only for our own build")
+    if args.kernel and not args.source:
+        parser.error("--kernel also needs --source")
     top, signed, keys = pathlib.Path(args.target_files), pathlib.Path(args.signed), pathlib.Path(args.keys)
     images, kind = top / "IMAGES", args.lineage or "user"
     files = check_report.hashes(signed)
@@ -60,6 +64,7 @@ def main():
     }
     if args.kernel:
         results["kernel build"] = check_modules.check(args.kernel)[0]
+        results["kernel parts in system"] = check_built.check(top, args.kernel, args.source)
         results["ad list"] = check_ad_list(top, not args.no_ad_list)
         results["kernel in system"] = check_boot.check_kernels(images, pathlib.Path(args.kernel) / "Image")
     if check_report.hashes(signed) != files:

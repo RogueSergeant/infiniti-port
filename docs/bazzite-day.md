@@ -110,7 +110,7 @@ The kernel takes a long time to build. If only the last part failed, where the r
    bash scripts/build.sh --collect-kernel WORK_DIR KEYS_DIR
    ```
 
-A kernel whose build did not finish is built as usual. If the kernel's patches or sources have changed since the build, it stops and tells you to run it without `--collect-kernel`, because that change needs a full rebuild.
+A kernel whose build did not finish is built as usual. If the kernel's patches, sources or `kernel/build_full.sh` have changed since the build, it stops and tells you to run it without `--collect-kernel`, because that change needs a full rebuild. Fixes to `collect.py` and `record.py` do not.
 
 Use `build.sh` for this, not `kernel/build_full.sh --collect` by hand. `build.sh` would not know that the stage is done and would build the kernel again.
 

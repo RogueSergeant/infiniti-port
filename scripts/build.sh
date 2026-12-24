@@ -57,7 +57,7 @@ inputs() {
     lineage-system) echo device/apply.sh device patches manifest/infiniti.xml ;;
     sign | lineage-sign) echo scripts/sign.sh scripts/sign_inside.sh scripts/sign_args.py scripts/check_keys.sh scripts/check_swap.sh \
       scripts/check_place.sh scripts/find_keys.py scripts/openssl_guard.sh ;;
-    check | lineage-check) echo scripts/check_release.py scripts/check_avb.py scripts/check_boot.py scripts/check_images.py \
+    check | lineage-check) echo scripts/check_release.py scripts/check_avb.py scripts/check_boot.py scripts/check_built.py scripts/check_images.py \
       scripts/check_modules.py scripts/check_ota.py scripts/check_report.py scripts/check_system.py scripts/sparse.py scripts/elf64.py scripts/stock_baseline.json scripts/public_test_keys.json ;;
   esac
 }
@@ -187,8 +187,8 @@ run_emulator() {
 
 run_kernel() {
   local file missing=0 option= made=$work/kernel-src-$1 from
-  # What decides the source code of the kernel. Collecting an old build after a change here would give a kernel without the change.
-  from=$(cd "$repo/kernel" && find patches sources.json fetch.py apply.sh -type f -print0 | LC_ALL=C sort -z | xargs -0 openssl dgst -sha256 -r)
+  # What decides the kernel: its source code and the build command. Collecting an old build after a change here would give a kernel without the change.
+  from=$(cd "$repo/kernel" && find patches sources.json fetch.py apply.sh build_full.sh -type f -print0 | LC_ALL=C sort -z | xargs -0 openssl dgst -sha256 -r)
   if [[ $collect && -f $made/built && $(<"$made/built") == "$1" ]]; then
     [[ -f $made.inputs && $(<"$made.inputs") == "$from" ]] ||
       fail "The kernel's patches or sources are not the ones this kernel was built from. Run this without --collect-kernel to build it again"
@@ -300,7 +300,7 @@ run_check() {
   rm -f "$work/report.json"
   unzip -q "$work/signed/target_files.zip" -d "$work/unpacked"
   python3 "$repo/scripts/check_release.py" "$work/unpacked" "$work/signed" --keys "$keys" \
-    --avbtool "$src/external/avb/avbtool.py" --kernel "$work/kernel-C" --module-lists "$src/$common" --report "$work/report.json" ${no_ads:+--no-ad-list}
+    --avbtool "$src/external/avb/avbtool.py" --kernel "$work/kernel-C" --source "$src" --module-lists "$src/$common" --report "$work/report.json" ${no_ads:+--no-ad-list}
 }
 
 run_lineage-check() {

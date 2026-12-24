@@ -29,6 +29,7 @@ def good(tmp_path_factory, keys, avbtool):
     rf.make_target_files(top / "target", keys, images, kernel, avbtool)
     rf.make_signed(top / "signed", top / "target", images, keys)
     rf.make_lineage_lists(top / "lists", kernel)
+    rf.make_source(top / "source")
     return top
 
 

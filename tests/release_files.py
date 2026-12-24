@@ -99,11 +99,29 @@ def make_module(name, needs=(), depends="", release=RELEASE, crcs=None, weak=(),
     body, headers = b"", b""
     for label, kind, data, link in contents:
         at = names.index(b"\0" + label.encode() + b"\0") + 1 if label else 0
-        headers += section_header(at, kind, 64 + len(body), len(data), link)
+        headers += section_header(at, kind, 64 + len(body), len(data), link, 24 if kind == 2 else 0)
         body += data
     head = struct.pack("<16sHHIQQQIHHHHHH", b"\x7fELF\x02\x01\x01", 1, 183, 1, 0, 0, 64 + len(body), 0, 64, 0, 0, 64,
                        len(contents), len(contents) - 1)
     return head + body + headers
+
+
+SIGNATURE = b"driver signature"  # real drivers have one after the end, and Android's strip tool drops it
+TREES = {"canoe.dtb": b"\xd0\r\xfe\xed tree 1", "canoe-v2.dtb": b"\xd0\r\xfe\xed tree 2"}
+DTBO = hashlib.sha256(b"dtbo").digest() * 256
+
+
+def make_source(folder):
+    """The part of a built Android tree that says which strip tool it used, with a stand-in for that tool."""
+    tool = folder / "prebuilts/clang/bin/llvm-strip"
+    tool.parent.mkdir(parents=True)
+    tool.write_text(f"#!{sys.executable}\nimport pathlib, sys\noption, out, mode, name = sys.argv[1:]\n"
+                    "assert (option, mode) == ('-o', '--strip-debug')\n"
+                    f"pathlib.Path(out).write_bytes(pathlib.Path(name).read_bytes().removesuffix({SIGNATURE!r}))\n")
+    tool.chmod(0o755)
+    (folder / "out/soong").mkdir(parents=True)
+    (folder / "out/soong/make_vars-infiniti.mk").write_text("SOONG_CLANG := x\nSOONG_LLVM_STRIP := prebuilts/clang/bin/llvm-strip\n")
+    return folder
 
 
 def make_kernel(folder):
@@ -114,7 +132,11 @@ def make_kernel(folder):
     drivers = {"bus.ko": make_module("bus", ["printk"], crcs={"printk": 0x11}),
                "touch-panel.ko": make_module("touch_panel", ["printk", "bus_read"], "bus", crcs={"printk": 0x11, "bus_read": 0x22})}
     for name, data in drivers.items():
-        (folder / "modules" / name).write_bytes(data)
+        (folder / "modules" / name).write_bytes(data + SIGNATURE)
+    (folder / "dtb").mkdir()
+    for name, data in TREES.items():
+        (folder / "dtb" / name).write_bytes(data)
+    (folder / "dtbo.img").write_bytes(DTBO)
     lists = {"system_dlkm": ["bus.ko"], "vendor_dlkm": ["touch-panel.ko"], "vendor_boot": ["bus.ko"],
              "recovery": ["bus.ko", "touch-panel.ko"]}
     for place, names in lists.items():
@@ -139,7 +161,7 @@ def make_boot(kernel=b"", cmdline=b"", ramdisk=b"", version=4):
     return pages(head, kernel, ramdisk)
 
 
-def make_vendor_boot(cmdline=b"buildvariant=user", bootconfig=b"androidboot.hardware=qcom\n", dtb=b"\xd0\r\xfe\xed tree"):
+def make_vendor_boot(cmdline=b"buildvariant=user", bootconfig=b"androidboot.hardware=qcom\n", dtb=TREES["canoe-v2.dtb"] + TREES["canoe.dtb"]):
     ramdisk = b"ramdisk"
     head = b"VNDRBOOT" + struct.pack("<5I", 4, 4096, 0, 0, len(ramdisk)) + cmdline.ljust(2048, b"\0") + bytes(20)
     head += struct.pack("<2IQ4I", 2128, len(dtb), 0, 0, 0, 0, len(bootconfig))
@@ -360,7 +382,8 @@ def make_target_files(top, keys, images, kernel, avbtool):
             names = (kernel / f"modules.load.{place}").read_text()
             (target / name).write_text(names)
             for driver in names.split():
-                shutil.copy(kernel / "modules" / driver, target / driver)
+                data = (kernel / "modules" / driver).read_bytes()
+                (target / driver).write_bytes(data if folder == "SYSTEM_DLKM" else data.removesuffix(SIGNATURE))
     return top
 
 

@@ -371,12 +371,13 @@ def test_kernel_is_built_again_without_the_option(build, tmp_path):
     assert kernel_runs(build()) == ["kernel A"]
 
 
-@pytest.mark.parametrize("name", ["patches/a.patch", "sources.json", "fetch.py", "apply.sh"])
+@pytest.mark.parametrize("name", ["patches/a.patch", "sources.json", "fetch.py", "apply.sh", "build_full.sh"])
 def test_old_kernel_is_not_collected_after_its_sources_changed(build, project, tmp_path, name):
     (tmp_path / "fail-collect-A").touch()
     assert build().returncode != 0
     (tmp_path / "fail-collect-A").unlink()
-    (project / "kernel" / name).write_text("[]")
+    path = project / "kernel" / name
+    path.write_text(path.read_text() + "\n")
     result = build("--collect-kernel")
     assert result.returncode != 0 and kernel_runs(result) == []
     assert "without --collect-kernel" in logs(build)["kernel-A.log"]
