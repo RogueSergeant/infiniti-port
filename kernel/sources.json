@@ -1,0 +1,398 @@
+{
+  "manifest": {
+    "url": "https://github.com/LineageOS/android",
+    "branch": "lineage-24.0",
+    "commit": "8f999e214b9134cad51f34ff78ac62cb9c1db8a1",
+    "file": "snippets/kernel-6.12.xml"
+  },
+  "build_rules": {
+    "url": "https://github.com/LineageOS/android_vendor_lineage",
+    "branch": "lineage-24.0",
+    "commit": "01802561b81812b6ffb5870d32c21f36d8bbb6de",
+    "file": "build/tasks/kernel.mk"
+  },
+  "toolchain": {
+    "clang": "r536225",
+    "rust": "1.82.0.p2",
+    "defined_in": "common/build.config.constants"
+  },
+  "patches": {
+    "url": "https://github.com/GrapheneOS/kernel_common-6.12",
+    "branch": "17",
+    "commit": "e66723fb2ed7a77a0911ddaaac0941ae0fcda1f9"
+  },
+  "grapheneos_tag": {
+    "name": "2026121600",
+    "frameworks_base": {
+      "url": "https://github.com/GrapheneOS/platform_frameworks_base",
+      "commit": "7bd69b2386513c122654246ce47ee84a3b73f0c0"
+    },
+    "sepolicy": {
+      "url": "https://github.com/GrapheneOS/platform_system_sepolicy",
+      "commit": "cbd0df5c9304f88e470d264a57fd6383edb13fea"
+    }
+  },
+  "load_lists": {
+    "url": "https://github.com/LineageOS/android_device_oneplus_sm8850-common",
+    "branch": "lineage-24.0",
+    "commit": "8df7efa2b3fd88460f5ce79bd41231c6b0b14ac1",
+    "files": {
+      "vendor_dlkm": "modules.load",
+      "vendor_boot": "modules.load.vendor_boot",
+      "recovery": "modules.load.recovery"
+    }
+  },
+  "projects": [
+    {
+      "path": "common",
+      "url": "https://android.googlesource.com/kernel/common",
+      "branch": "android16-6.12-2026-06",
+      "commit": "215f632699682bd14b728cb2e20a57e5c7dc66bb",
+      "ci": true
+    },
+    {
+      "path": "build/kernel",
+      "url": "https://android.googlesource.com/kernel/build",
+      "branch": "main-kernel-2025",
+      "commit": "72896261a1612d43fc2fa4c7788fd3ecddbed8d3",
+      "links": {
+        "tools/bazel": "kleaf/bazel.sh",
+        "MODULE.bazel": "kleaf/bzlmod/bazel.MODULE.bazel",
+        "WORKSPACE.bzlmod": "kleaf/bzlmod/bazel.WORKSPACE.bzlmod"
+      }
+    },
+    {
+      "path": "common-modules/wonder",
+      "url": "https://android.googlesource.com/kernel/common-modules/wonder",
+      "branch": "android16-6.12",
+      "commit": "45977ff0bb27e608bdf6357438d69ccaccddf2d8"
+    },
+    {
+      "path": "common-modules/trusty",
+      "url": "https://android.googlesource.com/kernel/common-modules/trusty",
+      "branch": "main-kernel-2025",
+      "commit": "d1c60c99a537f9d2c3a10258b2c29fbf59c7393d"
+    },
+    {
+      "path": "common-modules/virtio-media",
+      "url": "https://android.googlesource.com/platform/external/virtio-media",
+      "branch": "main-kernel-2025",
+      "commit": "00277701203bdfb6c5255afcc0948d29fe3e0248"
+    },
+    {
+      "path": "common-modules/virtual-device",
+      "url": "https://android.googlesource.com/kernel/common-modules/virtual-device",
+      "branch": "android16-6.12",
+      "commit": "b19861150ed8d9d858e8999684f2160501e2dfd8"
+    },
+    {
+      "path": "prebuilts/clang/host/linux-x86",
+      "url": "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86",
+      "branch": "main-kernel-2025",
+      "commit": "77c95e8253c2c82ffd4fee92c0ad9f5ac1e8ca04",
+      "ci": true,
+      "sparse": [
+        "clang-r536225"
+      ],
+      "trim": [
+        "/*",
+        "!/clang-stable/",
+        "!/clang-r547379/*/"
+      ]
+    },
+    {
+      "path": "prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8",
+      "url": "https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/host/x86_64-linux-glibc2.17-4.8",
+      "branch": "main-kernel-2025",
+      "commit": "81777ac458f7a91041c810dff65d1cdf3f41d790"
+    },
+    {
+      "path": "prebuilts/build-tools",
+      "url": "https://android.googlesource.com/platform/prebuilts/build-tools",
+      "branch": "main-kernel-2025",
+      "commit": "574765b494f226284968a8d156437e4c932aad61"
+    },
+    {
+      "path": "prebuilts/clang-tools",
+      "url": "https://android.googlesource.com/platform/prebuilts/clang-tools",
+      "branch": "main-kernel-2025",
+      "commit": "c03d5bc912878cdcbdc38fcb003e94116b978956",
+      "ci": true,
+      "sparse": [
+        "linux-x86/bin"
+      ]
+    },
+    {
+      "path": "prebuilts/kernel-build-tools",
+      "url": "https://android.googlesource.com/kernel/prebuilts/build-tools",
+      "branch": "main-kernel-2025",
+      "commit": "811c6e2938d53b3c318d7635b03931601a68c765",
+      "ci": true,
+      "sparse": [
+        "linux-x86"
+      ]
+    },
+    {
+      "path": "prebuilts/rust",
+      "url": "https://android.googlesource.com/platform/prebuilts/rust",
+      "branch": "main-kernel-2025",
+      "commit": "5c78b1e636b2bf68d46a6980437590fddca64147",
+      "ci": true,
+      "sparse": [
+        "linux-x86/1.82.0.p2"
+      ],
+      "trim": [
+        "/*",
+        "!/linux-x86/1.82.0/*/",
+        "!/linux-x86/1.82.0.p1/*/",
+        "!/linux-x86/1.83.0/*/"
+      ]
+    },
+    {
+      "path": "tools/mkbootimg",
+      "url": "https://android.googlesource.com/platform/system/tools/mkbootimg",
+      "branch": "main-kernel-2025",
+      "commit": "167f905b0c2bf311fedb039e8b30840176750ae8"
+    },
+    {
+      "path": "prebuilts/jdk/jdk11",
+      "url": "https://android.googlesource.com/platform/prebuilts/jdk/jdk11",
+      "branch": "main-kernel-2025",
+      "commit": "b43dc974b874d58e939c51c774276d3ed173e4e1"
+    },
+    {
+      "path": "prebuilts/ndk-r26",
+      "url": "https://android.googlesource.com/toolchain/prebuilts/ndk/r26",
+      "branch": "main-kernel-2025",
+      "commit": "e535051ebc04204cec44bde38f62385d63180388"
+    },
+    {
+      "path": "external/libcap-ng",
+      "url": "https://android.googlesource.com/platform/external/libcap-ng",
+      "branch": "main-kernel-2025",
+      "commit": "8dd5e09d5faf27a871e8654ddaa2d2af7c696578"
+    },
+    {
+      "path": "external/libcap",
+      "url": "https://android.googlesource.com/platform/external/libcap",
+      "branch": "main-kernel-2025",
+      "commit": "9a2ead0b5a377a75849cb0656aa553b5452a7080"
+    },
+    {
+      "path": "external/bazel-contrib-bazel_features",
+      "url": "https://android.googlesource.com/platform/external/bazel-contrib-bazel_features",
+      "branch": "main-kernel-2025",
+      "commit": "5716f9a0bd746eab4771e443196e3a783c114405"
+    },
+    {
+      "path": "external/bazel-skylib",
+      "url": "https://android.googlesource.com/platform/external/bazel-skylib",
+      "branch": "main-kernel-2025",
+      "commit": "8dc2399ac318aaa8318e5041de9c66945539f09b"
+    },
+    {
+      "path": "external/bazelbuild-bazel-central-registry",
+      "url": "https://android.googlesource.com/platform/external/bazelbuild-bazel-central-registry",
+      "branch": "main-kernel-2025",
+      "commit": "5fbb731d1654da0cc0a51b6c4dc213ef69a30b9d"
+    },
+    {
+      "path": "external/bazelbuild-platforms",
+      "url": "https://android.googlesource.com/platform/external/bazelbuild-platforms",
+      "branch": "main-kernel-2025",
+      "commit": "6d0e9339ebcce217bd6cc45d81f8612ce78ab761"
+    },
+    {
+      "path": "external/bazelbuild-rules_cc",
+      "url": "https://android.googlesource.com/platform/external/bazelbuild-rules_cc",
+      "branch": "main-kernel-2025",
+      "commit": "07fd761ee642018946a1cf51c69be663190140a6"
+    },
+    {
+      "path": "external/bazelbuild-rules_license",
+      "url": "https://android.googlesource.com/platform/external/bazelbuild-rules_license",
+      "branch": "main-kernel-2025",
+      "commit": "48d5273aeec5d79939b6db8ed317d870fd967189"
+    },
+    {
+      "path": "external/bazelbuild-rules_pkg",
+      "url": "https://android.googlesource.com/platform/external/bazelbuild-rules_pkg",
+      "branch": "main-kernel-2025",
+      "commit": "8b19e046ffc9db31eda9ae9334476532b5e848ef"
+    },
+    {
+      "path": "external/bazelbuild-rules_python",
+      "url": "https://android.googlesource.com/platform/external/bazelbuild-rules_python",
+      "branch": "main-kernel-2025",
+      "commit": "c198cb06e0374124467250b3de653d7159f333d1"
+    },
+    {
+      "path": "external/bazelbuild-rules_rust",
+      "url": "https://android.googlesource.com/platform/external/bazelbuild-rules_rust",
+      "branch": "main-kernel-2025",
+      "commit": "b6d7e81a4e27a5f0106668fb71b05d6784dbde6f"
+    },
+    {
+      "path": "external/bazelbuild-rules_shell",
+      "url": "https://android.googlesource.com/platform/external/bazelbuild-rules_shell",
+      "branch": "main-kernel-2025",
+      "commit": "50c6599d83e03a746845ddd2b6ba7ff8d5e57fe0"
+    },
+    {
+      "path": "external/python/absl-py",
+      "url": "https://android.googlesource.com/platform/external/python/absl-py",
+      "branch": "main-kernel-2025",
+      "commit": "36b3259addca1297dad9e00de002cb4a9c85766a"
+    },
+    {
+      "path": "external/lz4",
+      "url": "https://android.googlesource.com/platform/external/lz4",
+      "branch": "main-kernel-2025",
+      "commit": "f2a717445d3a8a1aaa5aeef1cb2e9a4bc739e9b1"
+    },
+    {
+      "path": "external/pigz",
+      "url": "https://android.googlesource.com/platform/external/pigz",
+      "branch": "main-kernel-2025",
+      "commit": "9bc9fa17d499ddde88b77820f6d063e16c0cdd42"
+    },
+    {
+      "path": "external/toybox",
+      "url": "https://android.googlesource.com/platform/external/toybox",
+      "branch": "main-kernel-2025",
+      "commit": "0696100f220f78a264e49933bfaf05c7c54873d5"
+    },
+    {
+      "path": "external/zlib",
+      "url": "https://android.googlesource.com/platform/external/zlib",
+      "branch": "main-kernel-2025",
+      "commit": "0664e5ce6422f79bfedf299477f19c6f532cdc3d"
+    },
+    {
+      "path": "external/zopfli",
+      "url": "https://android.googlesource.com/platform/external/zopfli",
+      "branch": "main-kernel-2025",
+      "commit": "610a2d4f13c64608d21b083177838368c9fcb1cc"
+    },
+    {
+      "path": "test/ltp",
+      "url": "https://android.googlesource.com/platform/external/ltp",
+      "branch": "main-kernel-2025",
+      "commit": "8c45c63be6930565b6f0a7e72f6be8e4620f0e92"
+    },
+    {
+      "path": "bootable/libbootloader",
+      "url": "https://android.googlesource.com/platform/bootable/libbootloader",
+      "branch": "gbl-android16",
+      "commit": "699721d9a6bade4de53edc9bb8a268ce2887f53e"
+    },
+    {
+      "path": "bootable/recovery",
+      "url": "https://android.googlesource.com/platform/bootable/recovery",
+      "branch": "gbl-android16",
+      "commit": "9565b5ee790a4ae7acd0c6c04a2b3e0c7eeced3c"
+    },
+    {
+      "path": "external/arm-trusted-firmware",
+      "url": "https://android.googlesource.com/platform/external/arm-trusted-firmware",
+      "branch": "main-kernel-2025",
+      "commit": "54fd6939e177f8ff529b10183254802c76df6d08"
+    },
+    {
+      "path": "external/avb",
+      "url": "https://android.googlesource.com/platform/external/avb",
+      "branch": "main-kernel-2025",
+      "commit": "a7c15a79ae2a19e60457adf77e2b0bc89266f163"
+    },
+    {
+      "path": "external/boringssl",
+      "url": "https://android.googlesource.com/platform/external/boringssl",
+      "branch": "main-kernel-2025",
+      "commit": "e55d258ece08fee65442ec0a8a03021d439717b6"
+    },
+    {
+      "path": "external/compiler-rt",
+      "url": "https://android.googlesource.com/platform/external/compiler-rt",
+      "branch": "main-kernel-2025",
+      "commit": "a36a1bcac7ec7ac9be29d8b0b5e669d53f7886f7"
+    },
+    {
+      "path": "external/dtc",
+      "url": "https://android.googlesource.com/platform/external/dtc",
+      "branch": "main-kernel-2025",
+      "commit": "edd020ac81db8c68a7dfd38d5993001aeadedd5e"
+    },
+    {
+      "path": "external/libufdt",
+      "url": "https://android.googlesource.com/platform/system/libufdt",
+      "branch": "main-kernel-2025",
+      "commit": "1601937b4c0e9246c28026f981443a7915899ead"
+    },
+    {
+      "path": "external/open-dice",
+      "url": "https://android.googlesource.com/platform/external/open-dice",
+      "branch": "main-kernel-2025",
+      "commit": "8ac4c3ed37ef698a90ab1fd63d66dcf517c77c4b"
+    },
+    {
+      "path": "external/elfutils",
+      "url": "https://android.googlesource.com/platform/external/elfutils",
+      "branch": "main-kernel-2025",
+      "commit": "f881b3cc4b93cf3eff6ff9d97adee8921b21c58a"
+    },
+    {
+      "path": "external/googletest",
+      "url": "https://android.googlesource.com/platform/external/googletest",
+      "branch": "main-kernel-2025",
+      "commit": "cbeab5d01811d23ea488efc07f2c31f7c53024e2"
+    },
+    {
+      "path": "external/rust/android-crates-io",
+      "url": "https://android.googlesource.com/platform/external/rust/android-crates-io",
+      "branch": "main-kernel-2025",
+      "commit": "df4ee8f9c746727a9f5a3e7785aa776f28401fb7"
+    },
+    {
+      "path": "external/rust/crates/smoltcp",
+      "url": "https://android.googlesource.com/platform/external/rust/crates/smoltcp",
+      "branch": "main-kernel-2025",
+      "commit": "22ce981acab277a6809f53856ee2733d282bea31"
+    },
+    {
+      "path": "external/rust/crates/zune-inflate",
+      "url": "https://android.googlesource.com/platform/external/rust/crates/zune-inflate",
+      "branch": "main-kernel-2025",
+      "commit": "9a1191933a795a8aedd67e358a9df492d36345d5"
+    },
+    {
+      "path": "prebuilts/fuchsia_sdk",
+      "url": "https://android.googlesource.com/platform/prebuilts/fuchsia_sdk",
+      "branch": "gbl-android16",
+      "commit": "8e06e1900a87cb8eb666ed4cd92105f53ad87254"
+    },
+    {
+      "path": "system/core",
+      "url": "https://android.googlesource.com/platform/system/core",
+      "branch": "main-kernel-2025",
+      "commit": "a3b721a32242006b59cb12bd62c9133632af3a2d"
+    },
+    {
+      "path": "vendor/oneplus/sm8850",
+      "url": "https://github.com/LineageOS/android_kernel_oneplus_sm8850",
+      "branch": "lineage-24.0",
+      "commit": "b41ca28f591b992d4a6141c14f253877a6f2420a"
+    },
+    {
+      "path": "vendor/oneplus/sm8850-modules",
+      "url": "https://github.com/LineageOS/android_kernel_oneplus_sm8850-modules",
+      "branch": "lineage-24.0",
+      "commit": "68e2422e0ef71e3938f5b545256b53e4807093de"
+    },
+    {
+      "path": "vendor/oneplus/sm8850-devicetrees",
+      "url": "https://github.com/LineageOS/android_kernel_oneplus_sm8850-devicetrees",
+      "branch": "lineage-24.0",
+      "commit": "b15fc52171c5e52a2c52d03d2d6641d9ffdc95d7"
+    }
+  ]
+}

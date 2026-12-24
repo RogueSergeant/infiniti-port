@@ -1,0 +1,32 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Sun, 19 Jul 2026 17:20:35 +0000
+Subject: [PATCH] add DISABLE_HARDENED_MALLOC process attribute flag
+
+It's checked in bionic.
+
+(cherry picked from GrapheneOS/kernel_common-6.12 commit 0eed82a0a5930c3ec4a8695e5a503e879588db31)
+---
+ security/selinux/include/objsec.h | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/security/selinux/include/objsec.h b/security/selinux/include/objsec.h
+index b10f3e45137babd506efaff62a52ec136100ee0f..a95223d153301bf7747831e3a3ddcc4d3abfff41 100644
+--- a/security/selinux/include/objsec.h
++++ b/security/selinux/include/objsec.h
+@@ -49,6 +49,7 @@ struct task_security_struct {
+ #define TSEC_FLAG_DENY_EXECUTE_PRIVAPP_DATA_FILE (1 << 7)
+ #define TSEC_FLAG_DENY_PROCESS_PTRACE (1 << 8)
+ #define TSEC_FLAG_OVERRIDE_PREV_SELINUX_CTX_TO_INIT (1 << 9)
++#define TSEC_FLAG_DISABLE_HARDENED_MALLOC (1 << 10)
+ 
+ #define TSEC_ALL_DENY_EXECUTE_FLAGS (\
+ 	TSEC_FLAG_DENY_EXECUTE_APPDOMAIN_TMPFS | \
+@@ -65,6 +66,7 @@ struct task_security_struct {
+ 	TSEC_ALL_DENY_EXECUTE_FLAGS | \
+ 	TSEC_FLAG_DENY_PROCESS_PTRACE | \
+ 	TSEC_FLAG_OVERRIDE_PREV_SELINUX_CTX_TO_INIT | \
++	TSEC_FLAG_DISABLE_HARDENED_MALLOC | \
+ 0)
+ 
+ enum label_initialized {

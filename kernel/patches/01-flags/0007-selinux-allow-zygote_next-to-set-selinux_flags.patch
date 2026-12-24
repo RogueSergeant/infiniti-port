@@ -1,0 +1,48 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Wed, 24 Jun 2026 16:55:31 +0000
+Subject: [PATCH] selinux: allow zygote_next to set selinux_flags
+
+(cherry picked from GrapheneOS/kernel_common-6.12 commit 416f64ea62c96f97f3f943179a9924eb9a262220)
+---
+ security/selinux/hooks.c            | 1 +
+ security/selinux/include/security.h | 1 +
+ security/selinux/selinuxfs.c        | 1 +
+ 3 files changed, 3 insertions(+)
+
+diff --git a/security/selinux/hooks.c b/security/selinux/hooks.c
+index 8cdd1ddc5d4647fb8c523e1b3589928df748fcca..4f00d37ef69955fb3051e8d2914f680c1357fb4a 100644
+--- a/security/selinux/hooks.c
++++ b/security/selinux/hooks.c
+@@ -6754,6 +6754,7 @@ static int selinux_lsm_setattr(u64 attr, void *value, size_t size)
+ 		}
+ 
+ 		if (context_type != selinux_state.types.zygote &&
++			context_type != selinux_state.types.zygote_next &&
+ 			context_type != selinux_state.types.webview_zygote
+ 		) {
+ 			pr_err("selinux_flags: attempt to set from an unknown context, pid %i\n", current->pid);
+diff --git a/security/selinux/include/security.h b/security/selinux/include/security.h
+index 950c1fc8e7b3458a97a9fbe06f4c18faa00fe754..fbb5b98c545eb53bf6319eef409fdca8ec93398f 100644
+--- a/security/selinux/include/security.h
++++ b/security/selinux/include/security.h
+@@ -98,6 +98,7 @@ struct context_types {
+ 	u32 privapp_data_file;
+ 	u32 webview_zygote;
+ 	u32 zygote;
++	u32 zygote_next;
+ };
+ 
+ struct selinux_state {
+diff --git a/security/selinux/selinuxfs.c b/security/selinux/selinuxfs.c
+index e3cffdea8018057719d91460b67523f914853960..acf857c7544bb59d3255f994067ff88061078bd7 100644
+--- a/security/selinux/selinuxfs.c
++++ b/security/selinux/selinuxfs.c
+@@ -594,6 +594,7 @@ static int resolve_context_types(struct selinux_load_state *lstate, struct conte
+ 	RESOLVE_TYPE(privapp_data_file);
+ 	RESOLVE_TYPE(webview_zygote);
+ 	RESOLVE_TYPE(zygote);
++	RESOLVE_TYPE(zygote_next);
+ 
+ #undef RESOLVE_TYPE
+ 

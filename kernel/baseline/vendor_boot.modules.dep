@@ -1,0 +1,506 @@
+adsp_sleepmon.ko: qcom_q6v5_pas.ko qcom_pil_info.ko qcom_q6v5.ko oplus_mdmrst.ko qcom_ramdump.ko oplus_mm_kevent_fb.ko oplus_mm_kevent.ko mdt_loader.ko qcom_sysmon.ko qcom_aoss.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+altmode-glink.ko: qti_pmic_glink.ko pdr_interface.ko qcom_pdr_msg.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+arm_smmu.ko: iommu-logger.ko qcom_iommu_util.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+arm_smmu_pmu.ko: qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+bam_dma.ko: qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+bcl_pmic5.ko: qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+bcl_soc.ko:
+boot_stats.ko:
+buildvariant.ko:
+bwmon.ko: qcom-dcvs.ko dcvs_fp.ko qcom_rpmh.ko cmd-db.ko sched-walt.ko socinfo.ko cpufreq_bouncing.ko oplus_bsp_task_overload.ko oplus_bsp_frame_boost.ko oplus_bsp_sched_assist.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+cambistmclkcc-canoe.ko: clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+camcc-alor.ko: clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+camcc-canoe.ko: clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+camera_extension.ko:
+cdsprm.ko:
+cdt_integrity.ko:
+cfg80211.ko:
+charger-ulog-glink.ko: qti_pmic_glink.ko pdr_interface.ko qcom_pdr_msg.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko smem.ko oplusboot.ko
+clk-dummy.ko: clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+clk-qcom.ko: icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+clk-rpmh.ko: qcom_rpmh.ko cmd-db.ko clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+clk-scmi.ko:
+cmd-db.ko:
+coresight-csr.ko: coresight.ko
+coresight-cti.ko: coresight.ko
+coresight-dummy.ko: coresight-csr.ko coresight-qmi.ko coresight.ko qmi_helpers.ko
+coresight-funnel.ko: coresight.ko
+coresight-qmi.ko: coresight.ko qmi_helpers.ko
+coresight-remote-etm.ko: coresight-csr.ko coresight-qmi.ko coresight.ko qmi_helpers.ko
+coresight-replicator.ko: coresight.ko
+coresight-stm.ko: coresight-csr.ko coresight.ko stm_core.ko
+coresight-tgu.ko: coresight.ko
+coresight-tmc-sec.ko: coresight-csr.ko coresight-qmi.ko coresight.ko qmi_helpers.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+coresight-tmc.ko: usb_f_qdss.ko qcom_iommu_util.ko dwc3-msm.ko wcd_usbss_i2c.ko oplus_chg_v2.ko oplus_cfg.ko ufcs_class.ko test-kit.ko qti-regmap-debugfs.ko oplus_mm_kevent_fb.ko oplus_mm_kevent.ko repeater.ko redriver.ko coresight-csr.ko coresight.ko qti_pmic_glink.ko pdr_interface.ko qcom_pdr_msg.ko oplus_magcvr_notify.ko oplus_bsp_dft_kernel_fb.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko device_info.ko oplus_bsp_dft_olc.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+coresight-tpda.ko: coresight.ko
+coresight-tpdm.ko: coresight-csr.ko coresight.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+coresight-trace-noc.ko: coresight.ko
+coresight-uetm.ko: coresight-csr.ko coresight.ko qcom_scmi_client.ko
+coresight.ko:
+cpu_hotplug.ko:
+cpu_mpam.ko: mpam.ko qcom_scmi_client.ko
+cpu_phys_log_map.ko:
+cpucp_fast.ko: sched-walt.ko socinfo.ko cpufreq_bouncing.ko oplus_bsp_task_overload.ko oplus_bsp_frame_boost.ko cpu_phys_log_map.ko oplus_bsp_sched_assist.ko smem.ko qcom_scmi_client.ko
+cpucp_log.ko: qcom_scmi_client.ko
+cpufreq_bouncing.ko:
+cpuss_telemetry.ko:
+cqhci.ko:
+crm-v2.ko: qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+dcc_v2.ko: minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+dcvs_fp.ko: qcom_rpmh.ko cmd-db.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+ddr_cdev.ko:
+debug-regulator.ko:
+debug_symbol.ko:
+debugcc-alor.ko: clk-dummy.ko clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+debugcc-canoe.ko: clk-dummy.ko clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+deferred-free-helper.ko:
+device_info.ko: oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+dispcc-canoe.ko: clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+dmesg_dumper.ko: gh_panic_notifier.ko gh_vcpu_mgr.ko gh_ctrl.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+drm_display_helper.ko:
+dwc3-msm.ko: wcd_usbss_i2c.ko oplus_chg_v2.ko oplus_cfg.ko ufcs_class.ko test-kit.ko qti-regmap-debugfs.ko oplus_mm_kevent_fb.ko oplus_mm_kevent.ko repeater.ko redriver.ko qti_pmic_glink.ko pdr_interface.ko qcom_pdr_msg.ko oplus_magcvr_notify.ko oplus_bsp_dft_kernel_fb.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko device_info.ko oplus_bsp_dft_olc.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+eom_driver.ko:
+eud.ko: qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+evacc-canoe.ko: clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+f_fs_ipc_log.ko: qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+gcc-alor.ko: clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+gcc-canoe.ko: clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+gdsc-regulator.ko: debug-regulator.ko proxy-consumer.ko
+gh_arm_drv.ko:
+gh_ctrl.ko:
+gh_dbl.ko:
+gh_irq_lend.ko: gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+gh_mem_notifier.ko: gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+gh_msgq.ko:
+gh_panic_notifier.ko: gh_vcpu_mgr.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+gh_rm_booster.ko: gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+gh_rm_drv.ko: gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+gh_rm_heap_manager.ko: mem-prot.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+gh_tlmm_vm_mem_access.ko: pinctrl-msm.ko gh_mem_notifier.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+gh_vcpu_mgr.ko: gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+gic_intr_routing.ko: cpu_phys_log_map.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+glink_pkt.ko: qcom_glink.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+glink_probe.ko: qcom_glink_spss.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+governor_gpubw_mon.ko:
+governor_msm_adreno_ro.ko:
+governor_msm_adreno_tz.ko: qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+gpi.ko:
+gpucc-canoe.ko: clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+gunyah_trace.ko:
+hdcp_qseecom_dlkm.ko: smcinvoke_dlkm.ko mem_object.ko si_core_module.ko qseecom_proxy.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+heap_mem_ext_v01.ko: qmi_helpers.ko
+horae_shell_temp.ko:
+hung_task_enh.ko:
+hvc_gunyah.ko: gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+hwmon.ko:
+i2c-msm-geni.ko: msm_gpi.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko smem.ko oplusboot.ko
+i2c-qcom-geni.ko:
+i3c-master-msm-geni.ko: msm_gpi.ko pinctrl-msm.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+icc-bcm-voter.ko: qcom_rpmh.ko cmd-db.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+icc-clk.ko:
+icc-debug.ko:
+icc-rpmh.ko: icc-debug.ko icc-bcm-voter.ko qcom_rpmh.ko cmd-db.ko socinfo.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+inte.ko:
+iolimit_pid.ko:
+iommu-logger.ko:
+ipclite.ko:
+leds-qcom-flash.ko: oplus_chg_v2.ko oplus_cfg.ko ufcs_class.ko test-kit.ko qti_pmic_glink.ko pdr_interface.ko qcom_pdr_msg.ko oplus_magcvr_notify.ko oplus_bsp_dft_kernel_fb.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko device_info.ko oplus_bsp_dft_olc.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+leds-qcom-lpg.ko:
+leds-qpnp-vibrator-ldo.ko:
+leds_aw210xx_algo.ko: oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplusboot.ko
+ledtrig-pattern.ko:
+llcc-qcom.ko: socinfo.ko smem.ko
+llcc_heuristics.ko: qcom_scmi_client.ko
+lmh_stats.ko:
+lt9611uxc.ko:
+mac80211.ko: cfg80211.ko
+mdt_loader.ko: qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+mem-hooks.ko:
+mem-offline.ko: qcom_aoss.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+mem-prot.ko: qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+mem_buf.ko: mem_buf_msgq.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+mem_buf_dev.ko: gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+mem_buf_msgq.ko: mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+mem_object.ko: si_core_module.ko qseecom_proxy.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+memlat.ko: qcom-dcvs.ko dcvs_fp.ko qcom_rpmh.ko cmd-db.ko qcom-pmu-lib.ko qcom_llcc_pmu.ko cpu_phys_log_map.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko qcom_scmi_client.ko
+memory_dump_v2.ko: minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+mhi.ko: pci-msm-drv.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko pcie-pdc.ko pinctrl-msm.ko clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+mhi_dev_satellite.ko: mhi.ko pci-msm-drv.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko pcie-pdc.ko pinctrl-msm.ko clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+mhi_dev_uci.ko: mhi.ko pci-msm-drv.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko pcie-pdc.ko pinctrl-msm.ko clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+microdump_collector.ko: qcom_ramdump.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+minidump.ko: qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+mpam.ko: qcom_scmi_client.ko
+mpam_msc.ko:
+mpam_msc_slc.ko: mpam_msc.ko qcom_scmi_client.ko
+msm-mmrm.ko: clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+msm_dma_iommu_mapping.ko:
+msm_drm.ko: synx-driver.ko ipclite.ko msm_hw_fence.ko qcom_va_minidump.ko llcc-qcom.ko sync_fence.ko msm_hfi_core.ko msm_ext_display.ko oplus_typec_switch_i2c.ko altmode-glink.ko gh_irq_lend.ko hdcp_qseecom_dlkm.ko drm_display_helper.ko spmi-pmic-arb.ko smcinvoke_dlkm.ko mem_object.ko si_core_module.ko qseecom_proxy.ko qcom_iommu_util.ko dwc3-msm.ko wcd_usbss_i2c.ko oplus_chg_v2.ko oplus_cfg.ko ufcs_class.ko test-kit.ko qti-regmap-debugfs.ko oplus_mm_kevent_fb.ko oplus_mm_kevent.ko repeater.ko redriver.ko qti_pmic_glink.ko pdr_interface.ko qcom_pdr_msg.ko socinfo.ko oplus_magcvr_notify.ko oplus_bsp_dft_kernel_fb.ko mdt_loader.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko pinctrl-msm.ko qmi_helpers.ko clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko device_info.ko oplus_bsp_dft_olc.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+msm_ext_display.ko:
+msm_geni_serial.ko: qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+msm_gpi.ko: qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+msm_hfi_core.ko: mdt_loader.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+msm_hw_fence.ko: rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+msm_memshare.ko: heap_mem_ext_v01.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko oplusboot.ko
+msm_performance.ko: qcom-pmu-lib.ko qcom_llcc_pmu.ko sched-walt.ko socinfo.ko cpufreq_bouncing.ko oplus_bsp_task_overload.ko oplus_bsp_frame_boost.ko cpu_phys_log_map.ko oplus_bsp_sched_assist.ko smem.ko qcom_scmi_client.ko
+msm_qmp.ko: qcom_aoss.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+msm_sharedmem.ko: qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+msm_show_epoch.ko:
+msm_show_resume_irq.ko:
+msm_sysstats.ko: qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko
+mtk_wdt.ko:
+nb7vpq904m.ko: redriver.ko
+ntc_switch.ko:
+nvmem_qcom-spmi-sdam.ko:
+nvmem_qfprom.ko:
+oplus_binder_strategy.ko: oplus_bsp_sched_assist.ko
+oplus_bsp_aizerofs.ko:
+oplus_bsp_boot_projectinfo.ko: buildvariant.ko smem.ko oplusboot.ko
+oplus_bsp_bootloader_log.ko:
+oplus_bsp_bootmode.ko: oplus_charger_present.ko oplus_ftm_mode.ko oplusboot.ko
+oplus_bsp_cs_press_f71.ko: oplus_bsp_dft_kernel_fb.ko panel_event_notifier.ko
+oplus_bsp_dfr_combkey_monitor.ko: oplus_bsp_dfr_keyevent_handler.ko oplus_bsp_dfr_theia.ko oplus_bsp_dft_kernel_fb.ko panel_event_notifier.ko
+oplus_bsp_dfr_dump_device_info.ko: debug_symbol.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+oplus_bsp_dfr_dump_reason.ko: oplus_bsp_dfr_dump_device_info.ko debug_symbol.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+oplus_bsp_dfr_escape_mode.ko:
+oplus_bsp_dfr_fdleak_check.ko:
+oplus_bsp_dfr_force_shutdown.ko:
+oplus_bsp_dfr_hung_task_enhance.ko: oplus_bsp_dfr_theia.ko panel_event_notifier.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+oplus_bsp_dfr_init_watchdog.ko:
+oplus_bsp_dfr_keyevent_handler.ko:
+oplus_bsp_dfr_kmsg_wb.ko: oplus_bsp_dfr_phoenix.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+oplus_bsp_dfr_kp_freeze_detect.ko:
+oplus_bsp_dfr_last_boot_reason.ko:
+oplus_bsp_dfr_ordump.ko: smem.ko
+oplus_bsp_dfr_phoenix.ko: oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+oplus_bsp_dfr_pmic_monitor.ko: smem.ko
+oplus_bsp_dfr_pmic_watchdog.ko: qpnp-power-on.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+oplus_bsp_dfr_qcom_enhance_watchdog.ko:
+oplus_bsp_dfr_reboot_speed.ko: oplus_bsp_dfr_shutdown_speed.ko
+oplus_bsp_dfr_shutdown_detect.ko: oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+oplus_bsp_dfr_shutdown_speed.ko:
+oplus_bsp_dfr_theia.ko: panel_event_notifier.ko
+oplus_bsp_dfr_ubt.ko:
+oplus_bsp_dfr_workqueue_record.ko: minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+oplus_bsp_dft_kernel_fb.ko:
+oplus_bsp_dft_olc.ko:
+oplus_bsp_dynamic_readahead.ko: oplus_bsp_sched_assist.ko
+oplus_bsp_ex_gpio.ko: oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplusboot.ko
+oplus_bsp_file_read_record.ko: oplus_bsp_mm_osvelte.ko
+oplus_bsp_frame_boost.ko: oplus_bsp_sched_assist.ko
+oplus_bsp_fw_update.ko:
+oplus_bsp_game_opt.ko: sched-walt.ko socinfo.ko cpufreq_bouncing.ko oplus_bsp_task_overload.ko oplus_bsp_frame_boost.ko oplus_bsp_sched_assist.ko smem.ko
+oplus_bsp_geas_cpu.ko: oplus_bsp_game_opt.ko sched-walt.ko socinfo.ko cpufreq_bouncing.ko oplus_bsp_task_overload.ko oplus_bsp_frame_boost.ko oplus_bsp_sched_assist.ko smem.ko
+oplus_bsp_geas_data.ko: qcom-dcvs.ko dcvs_fp.ko slc_mpam.ko platform_mpam.ko spmi-pmic-arb.ko qcom_rpmh.ko cmd-db.ko mpam_msc.ko mpam.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko qcom_scmi_client.ko
+oplus_bsp_geas_system.ko: memlat.ko bwmon.ko qcom-dcvs.ko dcvs_fp.ko qcom_rpmh.ko cmd-db.ko qcom-pmu-lib.ko qcom_llcc_pmu.ko oplus_bsp_game_opt.ko qcom_stats.ko sched-walt.ko socinfo.ko cpufreq_bouncing.ko oplus_bsp_task_overload.ko oplus_bsp_frame_boost.ko qcom_aoss.ko cpu_phys_log_map.ko oplus_bsp_sched_assist.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko qcom_scmi_client.ko
+oplus_bsp_haptic.ko: oplus_bsp_haptic_feedback.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplusboot.ko
+oplus_bsp_haptic_feedback.ko:
+oplus_bsp_kpie.ko: oplus_bsp_sched_assist.ko
+oplus_bsp_kshrink_slabd.ko:
+oplus_bsp_kswapd_opt.ko: oplus_bsp_sched_assist.ko oplus_bsp_mm_osvelte.ko
+oplus_bsp_memleak_detect.ko:
+oplus_bsp_mglru_opt.ko: oplus_bsp_mm_osvelte.ko
+oplus_bsp_midas.ko:
+oplus_bsp_mm_misc.ko:
+oplus_bsp_mm_osvelte.ko:
+oplus_bsp_pcppages_opt.ko:
+oplus_bsp_pogo_keyboard.ko: msm_geni_serial.ko oplus_bsp_dft_kernel_fb.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko oplus_bsp_dft_olc.ko panel_event_notifier.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+oplus_bsp_proactive_compact.ko:
+oplus_bsp_sched_assist.ko:
+oplus_bsp_sched_ext.ko: oplus_locking_strategy.ko qcom_lpm.ko oplus_bsp_waker_identify.ko sched-walt.ko socinfo.ko cpufreq_bouncing.ko oplus_bsp_task_overload.ko oplus_bsp_frame_boost.ko oplus_bsp_sched_assist.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+oplus_bsp_schedinfo.ko: oplus_bsp_sched_assist.ko
+oplus_bsp_sigkill_diagnosis.ko:
+oplus_bsp_synaptics_tcm2.ko: device_info.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_task_cpustats.ko:
+oplus_bsp_task_load.ko: sched-walt.ko socinfo.ko cpufreq_bouncing.ko oplus_bsp_task_overload.ko oplus_bsp_frame_boost.ko oplus_bsp_sched_assist.ko smem.ko
+oplus_bsp_task_overload.ko: oplus_bsp_frame_boost.ko oplus_bsp_sched_assist.ko
+oplus_bsp_task_sched.ko: oplus_bsp_frame_boost.ko oplus_bsp_sched_assist.ko
+oplus_bsp_tp_common.ko: device_info.ko oplus_bsp_dft_olc.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_tp_custom.ko: oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+oplus_bsp_tp_focal_common.ko: oplus_bsp_tp_common.ko device_info.ko oplus_bsp_dft_olc.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_tp_ft3518.ko: oplus_bsp_tp_focal_common.ko oplus_bsp_tp_common.ko device_info.ko oplus_bsp_dft_olc.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_tp_ft3658u_spi.ko: oplus_bsp_tp_focal_common.ko oplus_bsp_tp_common.ko device_info.ko oplus_bsp_dft_olc.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_tp_ft3681.ko: oplus_bsp_tp_focal_common.ko oplus_bsp_tp_common.ko device_info.ko oplus_bsp_dft_olc.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_tp_ft3683g.ko: oplus_bsp_tp_focal_common.ko oplus_bsp_tp_common.ko device_info.ko oplus_bsp_dft_olc.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_tp_ft8057p.ko: oplus_bsp_tp_focal_common.ko oplus_bsp_tp_common.ko device_info.ko oplus_bsp_dft_olc.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_tp_goodix_comnon.ko: oplus_bsp_tp_common.ko device_info.ko oplus_bsp_dft_olc.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_tp_gt9916.ko: oplus_bsp_tp_goodix_comnon.ko oplus_bsp_tp_common.ko device_info.ko oplus_bsp_dft_olc.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_tp_gt9966.ko: oplus_bsp_tp_goodix_comnon.ko oplus_bsp_tp_common.ko device_info.ko oplus_bsp_dft_olc.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_tp_hbp_goodix_gt99x6.ko: oplus_hbp_core.ko oplus_bsp_dft_olc.ko panel_event_notifier.ko oplus_bsp_tp_notify.ko
+oplus_bsp_tp_hbp_oplus_t_series.ko: oplus_hbp_core.ko oplus_bsp_dft_olc.ko panel_event_notifier.ko oplus_bsp_tp_notify.ko
+oplus_bsp_tp_hbp_syna_s3910.ko: oplus_hbp_core.ko oplus_bsp_dft_olc.ko panel_event_notifier.ko oplus_bsp_tp_notify.ko
+oplus_bsp_tp_ilitek7807s.ko: oplus_bsp_tp_ilitek_common.ko oplus_bsp_tp_common.ko device_info.ko oplus_bsp_dft_olc.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_tp_ilitek_common.ko:
+oplus_bsp_tp_notify.ko:
+oplus_bsp_tp_novatek_common.ko: oplus_bsp_tp_common.ko device_info.ko oplus_bsp_dft_olc.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_tp_nt36528_noflash.ko: oplus_bsp_tp_novatek_common.ko oplus_bsp_tp_common.ko device_info.ko oplus_bsp_dft_olc.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_tp_nt36532_noflash.ko: oplus_bsp_tp_novatek_common.ko oplus_bsp_tp_common.ko device_info.ko oplus_bsp_dft_olc.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_tp_nt36536_noflash.ko: oplus_bsp_tp_novatek_common.ko oplus_bsp_tp_common.ko device_info.ko oplus_bsp_dft_olc.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_tp_nt36672c_noflash.ko: oplus_bsp_tp_novatek_common.ko oplus_bsp_tp_common.ko device_info.ko oplus_bsp_dft_olc.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_tp_syna_common.ko: oplus_bsp_tp_common.ko device_info.ko oplus_bsp_dft_olc.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_tp_tcm_S3908.ko: oplus_bsp_tp_syna_common.ko oplus_bsp_tp_common.ko device_info.ko oplus_bsp_dft_olc.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_tp_tcm_S3910.ko: oplus_bsp_tp_syna_common.ko oplus_bsp_tp_common.ko device_info.ko oplus_bsp_dft_olc.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_tp_td4377_noflash.ko: oplus_bsp_tp_syna_common.ko oplus_bsp_tp_common.ko device_info.ko oplus_bsp_dft_olc.ko oplus_bsp_fw_update.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_tp_custom.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplus_bsp_tp_notify.ko oplusboot.ko
+oplus_bsp_uff_fp_driver.ko: panel_event_notifier.ko oplus_bsp_tp_notify.ko
+oplus_bsp_uxmem_opt.ko: oplus_bsp_sched_assist.ko oplus_bsp_mm_osvelte.ko
+oplus_bsp_waker_identify.ko: oplus_bsp_sched_assist.ko
+oplus_bsp_zram_opt.ko: zram.ko oplus_bsp_sched_assist.ko zsmalloc.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko panel_event_notifier.ko
+oplus_bsp_zstdn.ko:
+oplus_cfg.ko:
+oplus_charger_present.ko:
+oplus_chg_v2.ko: oplus_cfg.ko ufcs_class.ko test-kit.ko qti_pmic_glink.ko pdr_interface.ko qcom_pdr_msg.ko oplus_magcvr_notify.ko oplus_bsp_dft_kernel_fb.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko device_info.ko oplus_bsp_dft_olc.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+oplus_connectivity_routerboost.ko:
+oplus_connectivity_sla.ko:
+oplus_data_record.ko: smem.ko
+oplus_fan.ko:
+oplus_file_record.ko:
+oplus_freqqos_monitor.ko:
+oplus_ft3683g.ko: oplus_hbp_core.ko oplus_bsp_dft_olc.ko panel_event_notifier.ko oplus_bsp_tp_notify.ko
+oplus_ftm_mode.ko:
+oplus_hbp_core.ko: oplus_bsp_dft_olc.ko panel_event_notifier.ko oplus_bsp_tp_notify.ko
+oplus_icc_mcu.ko:
+oplus_lock_torture.ko: oplus_locking_strategy.ko oplus_bsp_sched_assist.ko
+oplus_locking_strategy.ko: oplus_bsp_sched_assist.ko
+oplus_magcvr_ak09973.ko: oplus_magnetic_cover.ko oplus_magcvr_notify.ko
+oplus_magcvr_mkh100a.ko: oplus_magnetic_cover.ko oplus_magcvr_notify.ko
+oplus_magcvr_mxm1120.ko: oplus_magnetic_cover.ko oplus_magcvr_notify.ko
+oplus_magcvr_notify.ko:
+oplus_magnetic_cover.ko: oplus_magcvr_notify.ko
+oplus_mdmfeature.ko: smem.ko
+oplus_mdmrst.ko:
+oplus_mm_kevent.ko:
+oplus_mm_kevent_fb.ko: oplus_mm_kevent.ko
+oplus_network_702_satellite.ko: oplus_network_satellite_rsmc.ko
+oplus_network_app_monitor.ko:
+oplus_network_data_module.ko:
+oplus_network_dns_cache.ko: oplus_network_data_module.ko
+oplus_network_dns_hook.ko:
+oplus_network_dns_optimizer.ko: oplus_network_data_module.ko
+oplus_network_esim.ko: oplus_network_oem_qmi.ko qmi_helpers.ko
+oplus_network_fast_bwe.ko: oplus_network_data_module.ko
+oplus_network_game_first.ko:
+oplus_network_kernel_state_monitor.ko: qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+oplus_network_linkpower_module.ko: oplus_network_data_module.ko qmi_helpers.ko panel_event_notifier.ko
+oplus_network_multilink.ko: oplus_network_data_module.ko
+oplus_network_nfc_thn31.ko: pinctrl-msm.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplusboot.ko
+oplus_network_oem_qmi.ko: qmi_helpers.ko
+oplus_network_qr_scan.ko:
+oplus_network_rf_cable_monitor.ko: oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko smem.ko oplusboot.ko
+oplus_network_satellite.ko:
+oplus_network_satellite_hl7603.ko:
+oplus_network_satellite_rpc.ko:
+oplus_network_satellite_rsmc.ko:
+oplus_network_sched.ko:
+oplus_network_score.ko: oplus_network_data_module.ko
+oplus_network_sim_detect.ko: oplus_network_oem_qmi.ko qmi_helpers.ko
+oplus_network_sk_predict.ko: oplus_network_data_module.ko
+oplus_network_snapshot.ko: oplus_network_data_module.ko
+oplus_network_stats_calc.ko:
+oplus_network_tcp_monitor.ko: oplus_network_data_module.ko
+oplus_network_tcpdump_enhance.ko:
+oplus_network_tuning.ko: oplus_network_data_module.ko
+oplus_network_vip_task.ko: oplus_network_data_module.ko
+oplus_network_vnet.ko:
+oplus_nfc.ko: oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+oplus_overlay.ko:
+oplus_patch.ko:
+oplus_power_hook.ko:
+oplus_powermodel.ko: qcom_lpm.ko qcom-dcvs.ko dcvs_fp.ko slc_mpam.ko platform_mpam.ko spmi-pmic-arb.ko qcom_rpmh.ko cmd-db.ko qcom_stats.ko mpam_msc.ko sched-walt.ko socinfo.ko cpufreq_bouncing.ko oplus_bsp_task_overload.ko oplus_bsp_frame_boost.ko qcom_aoss.ko mpam.ko oplus_bsp_sched_assist.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko qcom_scmi_client.ko
+oplus_rpmh_statics.ko: qcom_stats.ko qcom_aoss.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+oplus_secure_common.ko: qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+oplus_secure_guard_new.ko: oplusboot.ko
+oplus_sensor_deviceinfo.ko: oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+oplus_sensor_feedback.ko: oplus_trace_sensor_err.ko oplus_bsp_dft_kernel_fb.ko smem.ko
+oplus_sensor_interact.ko: oplus_sensor_feedback.ko oplus_trace_sensor_err.ko oplus_bsp_dft_kernel_fb.ko panel_event_notifier.ko smem.ko
+oplus_sensor_ir_core.ko:
+oplus_sensor_kookong_ir_spi.ko: oplus_sensor_ir_core.ko
+oplus_standby_netlink.ko: smp2p.ko clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+oplus_subsys_sleep_monitor.ko: smem.ko
+oplus_sync_fence.ko:
+oplus_sys_hans.ko:
+oplus_sys_stability_helper.ko:
+oplus_trace_sensor_err.ko:
+oplus_typec_switch_i2c.ko: oplus_chg_v2.ko oplus_cfg.ko ufcs_class.ko test-kit.ko qti-regmap-debugfs.ko oplus_mm_kevent_fb.ko oplus_mm_kevent.ko qti_pmic_glink.ko pdr_interface.ko qcom_pdr_msg.ko oplus_magcvr_notify.ko oplus_bsp_dft_kernel_fb.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko device_info.ko oplus_bsp_dft_olc.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+oplus_uclamp.ko:
+oplus_uprobe.ko: storage_log.ko
+oplus_wifi_wsa.ko:
+oplus_wificapcenter.ko:
+oplus_wireless_pen_mt5806.ko: qti_pmic_glink.ko pdr_interface.ko qcom_pdr_msg.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko panel_event_notifier.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+oplus_wq_dynamic_priority.ko: oplus_bsp_sched_assist.ko
+oplusboot.ko:
+panel_event_notifier.ko:
+pci-msm-drv.ko: rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko pcie-pdc.ko pinctrl-msm.ko clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+pci_phy_access.ko: eom_driver.ko
+pcie-pdc.ko:
+pdr_interface.ko: qcom_pdr_msg.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+phy-generic.ko:
+phy-msm-m31-eusb2.ko: repeater.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+phy-msm-ssusb-qmp.ko:
+phy-qcom-emu.ko:
+phy-qcom-eusb2-repeater.ko:
+phy-qcom-m31-eusb2.ko:
+phy-qcom-qmp-combo.ko:
+phy-qcom-ufs-qmp-v4-canoe.ko: phy-qcom-ufs.ko
+phy-qcom-ufs-qrbtc-sdm845.ko: phy-qcom-ufs.ko
+phy-qcom-ufs.ko:
+pinctrl-alor.ko: pinctrl-msm.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+pinctrl-canoe.ko: pinctrl-msm.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+pinctrl-chora.ko: pinctrl-msm.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+pinctrl-msm.ko: qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+pinctrl-spmi-gpio.ko:
+pinctrl-spmi-mpp.ko:
+platform_mpam.ko: mpam.ko qcom_scmi_client.ko
+pm8941-pwrkey.ko: smem.ko
+pmic-glink-debug.ko: qti_pmic_glink.ko pdr_interface.ko qcom_pdr_msg.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+pmic-pon-log.ko: qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+proxy-consumer.ko:
+qcom-amoled-regulator.ko: debug-regulator.ko
+qcom-dcvs.ko: dcvs_fp.ko qcom_rpmh.ko cmd-db.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom-dload-mode.ko: minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom-hv-haptics.ko: oplus_bsp_haptic_feedback.ko oplus_chg_v2.ko oplus_cfg.ko ufcs_class.ko test-kit.ko qti_pmic_glink.ko pdr_interface.ko qcom_pdr_msg.ko oplus_magcvr_notify.ko oplus_bsp_dft_kernel_fb.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko device_info.ko oplus_bsp_dft_olc.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+qcom-i2c-pmic.ko: qti-regmap-debugfs.ko
+qcom-ipcc.ko:
+qcom-pdc.ko: qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom-pmic-ecid.ko:
+qcom-pmu-lib.ko: qcom_llcc_pmu.ko cpu_phys_log_map.ko qcom_scmi_client.ko
+qcom-pon.ko: reboot-mode.ko
+qcom-reboot-reason.ko:
+qcom-rng.ko:
+qcom-scm.ko: gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+qcom-spmi-adc5-gen3.ko: qcom-vadc-common.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom-spmi-pmic.ko: qti-regmap-debugfs.ko
+qcom-spmi-temp-alarm.ko:
+qcom-vadc-common.ko:
+qcom_aoss.ko: qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom_cache_allocation.ko: mpam_msc.ko mpam.ko qcom_scmi_client.ko
+qcom_cpu_vendor_hooks.ko: debug_symbol.ko
+qcom_cpucp.ko:
+qcom_cpuss_sleep_stats_v4.ko: cpuss_telemetry.ko
+qcom_dma_heaps.ko: deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko
+qcom_dynamic_ramoops.ko:
+qcom_edac.ko:
+qcom_fdcvs.ko: qcom_aoss.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom_glink.ko: qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom_glink_smem.ko: qcom_glink.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom_glink_spss.ko: qcom_glink.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom_hwspinlock.ko:
+qcom_ice.ko: qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+qcom_iommu_debug.ko: qcom_iommu_util.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+qcom_iommu_util.ko: qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+qcom_ipc_logging.ko: minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom_llcc_pmu.ko: cpu_phys_log_map.ko
+qcom_logbuf_boot_log.ko: minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom_logbuf_vendor_hooks.ko: minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom_lpm.ko: sched-walt.ko socinfo.ko cpufreq_bouncing.ko oplus_bsp_task_overload.ko oplus_bsp_frame_boost.ko oplus_bsp_sched_assist.ko smem.ko
+qcom_lpm_monitor.ko: qmi_helpers.ko
+qcom_pd_mapper.ko: qcom_pdr_msg.ko qmi_helpers.ko
+qcom_pdr_msg.ko: qmi_helpers.ko
+qcom_pil_info.ko:
+qcom_q6v5.ko: oplus_mdmrst.ko oplus_mm_kevent_fb.ko oplus_mm_kevent.ko qcom_sysmon.ko qcom_aoss.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom_q6v5_pas.ko: qcom_pil_info.ko qcom_q6v5.ko oplus_mdmrst.ko qcom_ramdump.ko oplus_mm_kevent_fb.ko oplus_mm_kevent.ko mdt_loader.ko qcom_sysmon.ko qcom_aoss.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom_ramdump.ko:
+qcom_rpmh.ko: cmd-db.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom_scmi_client.ko:
+qcom_scmi_vendor.ko:
+qcom_sdei.ko:
+qcom_smd.ko: smem.ko
+qcom_soc_wdt.ko: qcom_wdt_core.ko oplus_bsp_dfr_qcom_enhance_watchdog.ko qcom_sdei.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom_spss.ko: qcom_glink_spss.ko mdt_loader.ko qcom_sysmon.ko qcom_aoss.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom_stats.ko: qcom_aoss.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom_sysmon.ko: rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom_tsens.ko: qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom_va_minidump.ko: minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qcom_voltage_adj.ko:
+qcom_wdt_core.ko: oplus_bsp_dfr_qcom_enhance_watchdog.ko qcom_sdei.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qmi_helpers.ko:
+qnoc-alor.ko: qnoc-qos.ko icc-rpmh.ko icc-debug.ko icc-bcm-voter.ko qcom_rpmh.ko cmd-db.ko socinfo.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qnoc-canoe.ko: qnoc-qos.ko icc-rpmh.ko icc-debug.ko icc-bcm-voter.ko qcom_rpmh.ko cmd-db.ko socinfo.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qnoc-qos.ko:
+qpnp-power-on.ko:
+qptf.ko:
+qrtr-gunyah.ko: qrtr.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qrtr-mhi.ko: qrtr.ko mhi.ko pci-msm-drv.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko pcie-pdc.ko pinctrl-msm.ko clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+qrtr-smd.ko: qrtr.ko qcom_glink.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qrtr.ko: qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qsee_ipc_irq_bridge.ko: rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qseecom_proxy.ko:
+qti-fixed-regulator.ko: debug-regulator.ko proxy-consumer.ko
+qti-glink-adc.ko: qti_pmic_glink.ko pdr_interface.ko qcom_pdr_msg.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qti-ocp-notifier.ko: qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qti-regmap-debugfs.ko:
+qti_amoled_ecm.ko: hwmon.ko panel_event_notifier.ko
+qti_battery_debug.ko: qti_pmic_glink.ko pdr_interface.ko qcom_pdr_msg.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qti_btl.ko: hwmon.ko
+qti_cpufreq_cdev.ko:
+qti_devfreq_cdev.ko:
+qti_dynamic_hw_trip.ko: qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko qcom_scmi_client.ko
+qti_pmic_glink.ko: pdr_interface.ko qcom_pdr_msg.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qti_power_telemetry.ko: qptf.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qti_ptd_share.ko: qptf.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+qti_qmi_cdev.ko: qmi_helpers.ko
+qti_qmi_sensor_v2.ko: qmi_helpers.ko
+qti_thermal_vendor_hooks.ko:
+qti_userspace_cdev.ko:
+rdbg.ko: smem.ko
+reboot-mode.ko:
+redriver.ko:
+repeater-qti-pmic-eusb2.ko: repeater.ko
+repeater.ko:
+rpmh-regulator.ko: qcom_rpmh.ko cmd-db.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko debug-regulator.ko proxy-consumer.ko smem.ko
+rproc_qcom_common.ko: qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+rtc-pm8xxx.ko:
+saupwk.ko:
+sched-walt.ko: socinfo.ko cpufreq_bouncing.ko oplus_bsp_task_overload.ko oplus_bsp_frame_boost.ko oplus_bsp_sched_assist.ko smem.ko
+sdhci-msm.ko: cqhci.ko qcom_ice.ko pinctrl-msm.ko clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+secure_buffer.ko: qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+sg.ko:
+si_core_module.ko: qseecom_proxy.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+slc_mpam.ko: platform_mpam.ko mpam_msc.ko mpam.ko qcom_scmi_client.ko
+slc_perfmon.ko: qcom_scmi_client.ko
+slim-qcom-ngd-ctrl.ko: slimbus.ko pdr_interface.ko qcom_pdr_msg.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+slimbus.ko:
+smcinvoke_dlkm.ko: mem_object.ko si_core_module.ko qseecom_proxy.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+smem.ko:
+smmu_proxy_dlkm.ko: smcinvoke_dlkm.ko mem_object.ko si_core_module.ko qseecom_proxy.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko
+smp2p.ko: qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+smp2p_sleepstate.ko: smem.ko
+snd-usb-audio-qmi.ko: qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+socinfo.ko: smem.ko
+spi-geni-qcom.ko:
+spi-msm-geni.ko: qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+spmi-pmic-arb-debug.ko:
+spmi-pmic-arb.ko:
+spmi-pmic-err-debug.ko: qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+sps_drv.ko: qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+stm_console.ko: stm_core.ko
+stm_core.ko:
+stm_ftrace.ko: stm_core.ko
+stm_heartbeat.ko: stm_core.ko
+stm_p_ost.ko: stm_core.ko
+storage_log.ko:
+stub-regulator.ko: debug-regulator.ko
+sync_fence.ko:
+synx-driver.ko: ipclite.ko msm_hw_fence.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+sys_pm_vx.ko: qcom_stats.ko qcom_aoss.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+sysmon_subsystem_stats.ko: smem.ko
+tango32.ko:
+tcsrcc-canoe.ko: clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+test-kit.ko:
+thermal_config.ko:
+thermal_pause.ko: sched-walt.ko socinfo.ko cpufreq_bouncing.ko oplus_bsp_task_overload.ko oplus_bsp_frame_boost.ko oplus_bsp_sched_assist.ko smem.ko
+tmecom-intf_dlkm.ko:
+tz_log_dlkm.ko: tmecom-intf_dlkm.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+ua_cpu_ioctl.ko: oplus_bsp_frame_boost.ko oplus_bsp_sched_assist.ko
+ucsi_qti_glink.ko: qti_pmic_glink.ko pdr_interface.ko qcom_pdr_msg.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko smem.ko
+ufcs_class.ko:
+ufs-oplus-dbg.ko: device_info.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+ufs-qcom.ko: ufshcd-crypto-qti.ko qcom_ice.ko ufs-oplus-dbg.ko sched-walt.ko socinfo.ko cpufreq_bouncing.ko oplus_bsp_task_overload.ko oplus_bsp_frame_boost.ko oplus_bsp_sched_assist.ko phy-qcom-ufs.ko clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko device_info.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+ufshcd-crypto-qti.ko: qcom_ice.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko
+usb_f_ccid.ko:
+usb_f_cdev.ko:
+usb_f_gsi.ko: dwc3-msm.ko wcd_usbss_i2c.ko oplus_chg_v2.ko oplus_cfg.ko ufcs_class.ko test-kit.ko qti-regmap-debugfs.ko oplus_mm_kevent_fb.ko oplus_mm_kevent.ko repeater.ko redriver.ko qti_pmic_glink.ko pdr_interface.ko qcom_pdr_msg.ko oplus_magcvr_notify.ko oplus_bsp_dft_kernel_fb.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko device_info.ko oplus_bsp_dft_olc.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+usb_f_qdss.ko: dwc3-msm.ko wcd_usbss_i2c.ko oplus_chg_v2.ko oplus_cfg.ko ufcs_class.ko test-kit.ko qti-regmap-debugfs.ko oplus_mm_kevent_fb.ko oplus_mm_kevent.ko repeater.ko redriver.ko qti_pmic_glink.ko pdr_interface.ko qcom_pdr_msg.ko oplus_magcvr_notify.ko oplus_bsp_dft_kernel_fb.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko device_info.ko oplus_bsp_dft_olc.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+videocc-canoe.ko: clk-qcom.ko icc-clk.ko crm-v2.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko gdsc-regulator.ko debug-regulator.ko proxy-consumer.ko smem.ko
+wcd_usbss_i2c.ko: oplus_chg_v2.ko oplus_cfg.ko ufcs_class.ko test-kit.ko qti-regmap-debugfs.ko oplus_mm_kevent_fb.ko oplus_mm_kevent.ko qti_pmic_glink.ko pdr_interface.ko qcom_pdr_msg.ko oplus_magcvr_notify.ko oplus_bsp_dft_kernel_fb.ko rproc_qcom_common.ko qcom_smd.ko qcom_glink_smem.ko qcom_glink.ko qmi_helpers.ko qcom_ipc_logging.ko minidump.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko debug_symbol.ko device_info.ko oplus_bsp_dft_olc.ko panel_event_notifier.ko oplus_bsp_bootmode.ko oplus_charger_present.ko oplus_ftm_mode.ko oplus_bsp_boot_projectinfo.ko buildvariant.ko smem.ko oplusboot.ko
+wonder.ko: mac80211.ko cfg80211.ko
+zram.ko: oplus_bsp_sched_assist.ko zsmalloc.ko qcom_dma_heaps.ko deferred-free-helper.ko oplus_bsp_aizerofs.ko msm_dma_iommu_mapping.ko mem_buf_dev.ko gh_mem_notifier.ko gh_rm_heap_manager.ko mem-prot.ko secure_buffer.ko qcom-scm.ko gh_rm_drv.ko gh_msgq.ko gh_dbl.ko gh_arm_drv.ko oplus_bsp_mm_osvelte.ko panel_event_notifier.ko
+zsmalloc.ko:

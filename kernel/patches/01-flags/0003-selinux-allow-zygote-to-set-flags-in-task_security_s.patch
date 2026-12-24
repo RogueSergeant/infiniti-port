@@ -1,0 +1,200 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Sun, 3 Sep 2023 17:37:38 +0300
+Subject: [PATCH] selinux: allow zygote to set flags in task_security_struct
+
+zygote sets them right before the transition to a deprivileged app SELinux context, which allows
+to adjust SELinux behavior on a per-app per-process basis.
+
+webview_zygote is treated the same way as zygote, since it runs only trusted code.
+
+These flags are intentionally readable from the app process, like the rest of SELinux process
+attributes.
+
+maade: swtich to attributes approach as part of 6.12 porting
+maade: adapt to 6.6
+
+(cherry picked from GrapheneOS/kernel_common-6.12 commit dab8395f1681e315203e5d8da1344ac63a2d73f5)
+---
+ fs/proc/base.c                    |  1 +
+ include/uapi/linux/lsm.h          |  1 +
+ security/lsm_syscalls.c           |  2 +
+ security/selinux/hooks.c          | 61 ++++++++++++++++++++++++++++++-
+ security/selinux/include/objsec.h |  3 ++
+ 5 files changed, 66 insertions(+), 2 deletions(-)
+
+diff --git a/fs/proc/base.c b/fs/proc/base.c
+index 17693919aa88c6d6add7f795aed85d7dceb981f0..f73554cd202e20092af2576d223751df2134d0d9 100644
+--- a/fs/proc/base.c
++++ b/fs/proc/base.c
+@@ -2927,6 +2927,7 @@ LSM_DIR_OPS(apparmor);
+ 
+ static const struct pid_entry attr_dir_stuff[] = {
+ 	ATTR(LSM_ID_UNDEF, "current",	0666),
++	ATTR(LSM_ID_UNDEF, "selinux_flags",		0666),
+ 	ATTR(LSM_ID_UNDEF, "prev",		0444),
+ 	ATTR(LSM_ID_UNDEF, "exec",		0666),
+ 	ATTR(LSM_ID_UNDEF, "fscreate",	0666),
+diff --git a/include/uapi/linux/lsm.h b/include/uapi/linux/lsm.h
+index 938593dfd5daf46e81011e1e69845c10bd89bc1b..937d7e9296b18f69c6ab5fd0cb25f8dfd6885c68 100644
+--- a/include/uapi/linux/lsm.h
++++ b/include/uapi/linux/lsm.h
+@@ -83,6 +83,7 @@ struct lsm_ctx {
+ #define LSM_ATTR_KEYCREATE	103
+ #define LSM_ATTR_PREV		104
+ #define LSM_ATTR_SOCKCREATE	105
++#define LSM_ATTR_SELINUX_FLAGS 106
+ 
+ /*
+  * LSM_FLAG_XXX definitions identify special handling instructions
+diff --git a/security/lsm_syscalls.c b/security/lsm_syscalls.c
+index 8440948a690c98e26b16249f25958f27fc23fc3d..98076ea301b1ee83e5be15c28c7b3df65657e312 100644
+--- a/security/lsm_syscalls.c
++++ b/security/lsm_syscalls.c
+@@ -38,6 +38,8 @@ u64 lsm_name_to_attr(const char *name)
+ 		return LSM_ATTR_PREV;
+ 	if (!strcmp(name, "sockcreate"))
+ 		return LSM_ATTR_SOCKCREATE;
++	if (!strcmp(name, "selinux_flags"))
++		return LSM_ATTR_SELINUX_FLAGS;
+ 	return LSM_ATTR_UNDEF;
+ }
+ 
+diff --git a/security/selinux/hooks.c b/security/selinux/hooks.c
+index fb7e7d17230b714a66843bf3f4e6359b1ba3fb7f..f93eae18ced1e67072b82dfa98fc6d8dc1ec37b4 100644
+--- a/security/selinux/hooks.c
++++ b/security/selinux/hooks.c
+@@ -261,6 +261,14 @@ static void ad_net_init_from_iif(struct common_audit_data *ad,
+ 	__ad_net_init(ad, net, ifindex, NULL, family);
+ }
+ 
++static inline u64 cred_tsec_flags(const struct cred *cred)
++{
++	const struct task_security_struct *tsec;
++
++	tsec = selinux_cred(cred);
++	return tsec->flags;
++}
++
+ /*
+  * get the objective security ID of a task
+  */
+@@ -6366,6 +6374,7 @@ static int selinux_lsm_getattr(unsigned int attr, struct task_struct *p,
+ 	const struct task_security_struct *tsec;
+ 	int error;
+ 	u32 sid;
++	u64 flags;
+ 	u32 len;
+ 
+ 	rcu_read_lock();
+@@ -6395,12 +6404,27 @@ static int selinux_lsm_getattr(unsigned int attr, struct task_struct *p,
+ 	case LSM_ATTR_SOCKCREATE:
+ 		sid = tsec->sockcreate_sid;
+ 		break;
++	case LSM_ATTR_SELINUX_FLAGS:
++		flags = tsec->flags;
++		break;
+ 	default:
+ 		error = -EOPNOTSUPP;
+ 		goto err_unlock;
+ 	}
+ 	rcu_read_unlock();
+ 
++	if (attr == LSM_ATTR_SELINUX_FLAGS) {
++		size_t len = 16 + 1;
++		// freed by the caller
++		char *buf = kzalloc(len, GFP_KERNEL);
++		if (!buf) {
++			return -ENOMEM;
++		}
++		len = snprintf(buf, len, "%llx", flags);
++		*value = buf;
++		return (int) len;
++	}
++
+ 	if (sid == SECSID_NULL) {
+ 		*value = NULL;
+ 		return 0;
+@@ -6420,9 +6444,10 @@ static int selinux_lsm_setattr(u64 attr, void *value, size_t size)
+ {
+ 	struct task_security_struct *tsec;
+ 	struct cred *new;
+-	u32 mysid = current_sid(), sid = 0, ptsid;
++	u32 mysid = current_sid(), sid = 0, ptsid, context_type = 0;
+ 	int error;
+ 	char *str = value;
++	u64 flags;
+ 
+ 	/*
+ 	 * Basic control over ability to set these attributes at all.
+@@ -6445,6 +6470,7 @@ static int selinux_lsm_setattr(u64 attr, void *value, size_t size)
+ 				     PROCESS__SETSOCKCREATE, NULL);
+ 		break;
+ 	case LSM_ATTR_CURRENT:
++	case LSM_ATTR_SELINUX_FLAGS:
+ 		error = avc_has_perm(mysid, mysid, SECCLASS_PROCESS,
+ 				     PROCESS__SETCURRENT, NULL);
+ 		break;
+@@ -6456,7 +6482,7 @@ static int selinux_lsm_setattr(u64 attr, void *value, size_t size)
+ 		return error;
+ 
+ 	/* Obtain a SID for the context, if one was specified. */
+-	if (size && str[0] && str[0] != '\n') {
++	if (size && str[0] && str[0] != '\n' && attr != LSM_ATTR_SELINUX_FLAGS) {
+ 		if (str[size-1] == '\n') {
+ 			str[size-1] = 0;
+ 			size--;
+@@ -6547,6 +6573,37 @@ static int selinux_lsm_setattr(u64 attr, void *value, size_t size)
+ 		}
+ 
+ 		tsec->sid = sid;
++	} else if (attr == LSM_ATTR_SELINUX_FLAGS) {
++		error = security_sid_to_context_type(mysid, &context_type);
++		if (error) {
++			goto abort_change;
++		}
++
++		if (context_type != selinux_state.types.zygote &&
++			context_type != selinux_state.types.webview_zygote
++		) {
++			pr_err("selinux_flags: attempt to set from an unknown context, pid %i\n", current->pid);
++			error = -EPERM;
++			goto abort_change;
++		}
++
++		if (size >= 2 && str[size - 1] == 0) {
++			if (kstrtou64(str, 16, &flags)) {
++				error = -EINVAL;
++				goto abort_change;
++			}
++		} else {
++			error = -EINVAL;
++			goto abort_change;
++		}
++
++		if ((flags & TSEC_ALL_FLAGS) != flags) {
++			pr_warn("selinux_flags: unknown flags %llu\n", flags & ~TSEC_ALL_FLAGS);
++			error = -EINVAL;
++			goto abort_change;
++		}
++
++		tsec->flags = flags;
+ 	} else {
+ 		error = -EINVAL;
+ 		goto abort_change;
+diff --git a/security/selinux/include/objsec.h b/security/selinux/include/objsec.h
+index c88cae81ee4c52e84639545f328db3b3fb3e354d..c1bd0cf8afc53c6abc9c747d4873471f3ac2afcc 100644
+--- a/security/selinux/include/objsec.h
++++ b/security/selinux/include/objsec.h
+@@ -36,8 +36,11 @@ struct task_security_struct {
+ 	u32 create_sid; /* fscreate SID */
+ 	u32 keycreate_sid; /* keycreate SID */
+ 	u32 sockcreate_sid; /* fscreate SID */
++	u64 flags;
+ } __randomize_layout;
+ 
++#define TSEC_ALL_FLAGS (0)
++
+ enum label_initialized {
+ 	LABEL_INVALID, /* invalid or not initialized */
+ 	LABEL_INITIALIZED, /* initialized */

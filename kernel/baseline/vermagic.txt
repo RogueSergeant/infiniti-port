@@ -1,0 +1,3 @@
+system_dlkm 103 6.12.69-android16-6-g5fd39602326e-ab16372235-4k SMP preempt mod_unload modversions aarch64
+vendor_boot 506 6.12.69-android16-6-o-ge45e65e309c0-4k SMP preempt mod_unload modversions aarch64
+vendor_dlkm 460 6.12.69-android16-6-o-ge45e65e309c0-4k SMP preempt mod_unload modversions aarch64

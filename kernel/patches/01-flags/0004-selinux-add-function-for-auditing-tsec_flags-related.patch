@@ -1,0 +1,109 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Thu, 28 Sep 2023 19:26:17 +0300
+Subject: [PATCH] selinux: add function for auditing tsec_flags-related denials
+
+(cherry picked from GrapheneOS/kernel_common-6.12 commit 41fdf400ab67f9a7dcc5198979c4df51df16ef30)
+[infiniti-port: lsm_audit.h, audit.h and lsm_audit.c placed by hand. See kernel/NOTES.md]
+---
+ include/linux/lsm_audit.h  |  3 +++
+ include/uapi/linux/audit.h |  1 +
+ security/lsm_audit.c       |  2 +-
+ security/selinux/hooks.c   | 45 ++++++++++++++++++++++++++++++++++++++
+ 4 files changed, 50 insertions(+), 1 deletion(-)
+
+diff --git a/include/linux/lsm_audit.h b/include/linux/lsm_audit.h
+index 97a8b21eb03339166c96e94743148e9e96fb2bc4..669581ad395a6618897522a35057e96b22ba517f 100644
+--- a/include/linux/lsm_audit.h
++++ b/include/linux/lsm_audit.h
+@@ -122,6 +122,9 @@ int ipv4_skb_to_auditdata(struct sk_buff *skb,
+ int ipv6_skb_to_auditdata(struct sk_buff *skb,
+ 		struct common_audit_data *ad, u8 *proto);
+ 
++void dump_common_audit_data(struct audit_buffer *ab,
++				   struct common_audit_data *a);
++
+ void common_lsm_audit(struct common_audit_data *a,
+ 	void (*pre_audit)(struct audit_buffer *, void *),
+ 	void (*post_audit)(struct audit_buffer *, void *));
+diff --git a/include/uapi/linux/audit.h b/include/uapi/linux/audit.h
+index 75e21a1354838296af3c4cc4c0860f28f521c1c8..ef51165cde6c3add3a4cd7be3b31940afc80ca80 100644
+--- a/include/uapi/linux/audit.h
++++ b/include/uapi/linux/audit.h
+@@ -146,6 +146,7 @@
+ #define AUDIT_IPE_ACCESS	1420	/* IPE denial or grant */
+ #define AUDIT_IPE_CONFIG_CHANGE	1421	/* IPE config change */
+ #define AUDIT_IPE_POLICY_LOAD	1422	/* IPE policy load */
++#define AUDIT_SELINUX_TSEC_FLAG_DENIAL	1499
+ 
+ #define AUDIT_FIRST_KERN_ANOM_MSG   1700
+ #define AUDIT_LAST_KERN_ANOM_MSG    1799
+diff --git a/security/lsm_audit.c b/security/lsm_audit.c
+index 849e832719e2151a060679db4fe993e13f42b997..ebc61026a839558e3b0a92ee2896c45577770999 100644
+--- a/security/lsm_audit.c
++++ b/security/lsm_audit.c
+@@ -194,7 +194,7 @@ static inline void print_ipv4_addr(struct audit_buffer *ab, __be32 addr,
+  * @a : common audit data
+  *
+  */
+-static void dump_common_audit_data(struct audit_buffer *ab,
++void dump_common_audit_data(struct audit_buffer *ab,
+ 				   struct common_audit_data *a)
+ {
+ 	char comm[sizeof(current->comm)];
+diff --git a/security/selinux/hooks.c b/security/selinux/hooks.c
+index f93eae18ced1e67072b82dfa98fc6d8dc1ec37b4..09711b9a17affd7e85e78a4f64ebfbc8b030973c 100644
+--- a/security/selinux/hooks.c
++++ b/security/selinux/hooks.c
+@@ -269,6 +269,51 @@ static inline u64 cred_tsec_flags(const struct cred *cred)
+ 	return tsec->flags;
+ }
+ 
++static void audit_log_tsec_flag_denial_inner(const char *prefix, struct common_audit_data *adp)
++{
++	kuid_t uid;
++	pid_t tgid;
++	// Apps are allowed to fork() their processes. If process parent is an isolated process, there's no good way to
++	// determine after child process death which app UID it belonged to, since isolated process UID is separate from
++	// app UID.
++	// Adding tgid of the top-most process with the same uid as current process to audit message allows to attribute
++	// such processes to their apps, since top-most processes are always spawned and managed by the OS (see difference
++	// between ProcessRecord and PhantomProcessRecord in Android system_server code).
++	pid_t top_tgid_with_same_uid;
++	struct task_struct *cur;
++	struct task_struct *parent;
++	struct audit_buffer *ab;
++
++	rcu_read_lock();
++	cur = current;
++	uid = __task_cred(cur)->uid;
++	tgid = task_tgid_nr(cur);
++	top_tgid_with_same_uid = tgid;
++	parent = cur->parent;
++	while (parent != NULL && uid_eq(__task_cred(parent)->uid, uid)) {
++		top_tgid_with_same_uid = task_tgid_nr(parent);
++		parent = parent->parent;
++	}
++	rcu_read_unlock();
++
++	ab = audit_log_start(audit_context(), GFP_ATOMIC | __GFP_NOWARN, AUDIT_SELINUX_TSEC_FLAG_DENIAL);
++
++	if (ab == NULL) {
++		return;
++	}
++
++	audit_log_format(ab, "%s: op denied, uid %u, pid %i, top_pid_with_same_uid %i,", prefix, __kuid_val(uid),
++		tgid, top_tgid_with_same_uid);
++
++	if (adp) {
++		dump_common_audit_data(ab, adp);
++	}
++
++	audit_log_end(ab);
++}
++
++#define audit_log_tsec_flag_denial(f, adp) audit_log_tsec_flag_denial_inner(#f, adp)
++
+ /*
+  * get the objective security ID of a task
+  */

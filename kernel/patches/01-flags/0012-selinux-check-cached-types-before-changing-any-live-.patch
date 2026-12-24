@@ -1,0 +1,78 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: RogueSergeant <128942394+RogueSergeant@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 12:00:00 +0000
+Subject: [PATCH] selinux: check cached types before changing any live state
+
+resolve_context_types() wrote straight into selinux_state.types and ran
+after sel_make_policy_nodes() had already swapped the selinuxfs nodes. If
+a type was missing, the load was cancelled but the old policy was left
+with partly updated types and with the rejected policy's nodes.
+
+Resolve into a local copy straight after the policy is parsed, and publish
+the copy just before the commit.
+
+Also let selinux_policy_cancel() run when there is no old policy. The type
+check makes cancelling the first load reachable from a bad policy, and it
+would otherwise dereference NULL while holding policy_mutex.
+
+Written for infiniti-port; not a GrapheneOS change.
+---
+ security/selinux/selinuxfs.c   | 12 ++++++++----
+ security/selinux/ss/services.c |  4 +++-
+ 2 files changed, 11 insertions(+), 5 deletions(-)
+
+diff --git a/security/selinux/selinuxfs.c b/security/selinux/selinuxfs.c
+index acf857c7544bb59d3255f994067ff88061078bd7..5977e2b30957a16b219fdf26eb2d2d4f24549ed4 100644
+--- a/security/selinux/selinuxfs.c
++++ b/security/selinux/selinuxfs.c
+@@ -607,6 +607,7 @@ static ssize_t sel_write_load(struct file *file, const char __user *buf,
+ {
+ 	struct selinux_fs_info *fsi;
+ 	struct selinux_load_state load_state;
++	struct context_types types;
+ 	ssize_t length;
+ 	void *data = NULL;
+ 
+@@ -639,20 +640,23 @@ static ssize_t sel_write_load(struct file *file, const char __user *buf,
+ 		pr_warn_ratelimited("SELinux: failed to load policy\n");
+ 		goto out;
+ 	}
+-	fsi = file_inode(file)->i_sb->s_fs_info;
+-	length = sel_make_policy_nodes(fsi, load_state.policy);
++
++	/* Check the types before anything from the new policy becomes visible. */
++	length = resolve_context_types(&load_state, &types);
+ 	if (length) {
+-		pr_warn_ratelimited("SELinux: failed to initialize selinuxfs\n");
+ 		selinux_policy_cancel(&load_state);
+ 		goto out;
+ 	}
+ 
+-	length = resolve_context_types(&load_state, &selinux_state.types);
++	fsi = file_inode(file)->i_sb->s_fs_info;
++	length = sel_make_policy_nodes(fsi, load_state.policy);
+ 	if (length) {
++		pr_warn_ratelimited("SELinux: failed to initialize selinuxfs\n");
+ 		selinux_policy_cancel(&load_state);
+ 		goto out;
+ 	}
+ 
++	selinux_state.types = types;
+ 	selinux_policy_commit(&load_state);
+ 	length = count;
+ 	audit_log(audit_context(), GFP_KERNEL, AUDIT_MAC_POLICY_LOAD,
+diff --git a/security/selinux/ss/services.c b/security/selinux/ss/services.c
+index ca5df28795ec5e2ead171be207c056e77e1ff9c1..e1645a90375ced6775719b4f9240d69b43ff8f28 100644
+--- a/security/selinux/ss/services.c
++++ b/security/selinux/ss/services.c
+@@ -2229,7 +2229,9 @@ void selinux_policy_cancel(struct selinux_load_state *load_state)
+ 	oldpolicy = rcu_dereference_protected(state->policy,
+ 					lockdep_is_held(&state->policy_mutex));
+ 
+-	sidtab_cancel_convert(oldpolicy->sidtab);
++	/* There is no old policy when the first load is cancelled. */
++	if (oldpolicy)
++		sidtab_cancel_convert(oldpolicy->sidtab);
+ 	selinux_policy_free(load_state->policy);
+ 	kfree(load_state->convert_data);
+ }

@@ -1,0 +1,68 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Dmitry Muhomor <muhomor.dmitry@gmail.com>
+Date: Sun, 3 Sep 2023 17:43:43 +0300
+Subject: [PATCH] selinux: add security_sid_to_context_type() function
+
+security_sid_to_context() returns context type in the stringified form.
+
+maade: adapt to 6.6
+
+(cherry picked from GrapheneOS/kernel_common-6.12 commit ffb17b8b814086dbbcb89a083a1b89a3e6fdeaf1)
+---
+ security/selinux/include/security.h |  2 ++
+ security/selinux/ss/services.c      | 29 +++++++++++++++++++++++++++++
+ 2 files changed, 31 insertions(+)
+
+diff --git a/security/selinux/include/security.h b/security/selinux/include/security.h
+index abeff393e055e453a251910e3a4251e849fa1d9f..e9da14382d882bb02ab5d4b09765ae0d890db216 100644
+--- a/security/selinux/include/security.h
++++ b/security/selinux/include/security.h
+@@ -292,6 +292,8 @@ int security_change_sid(u32 ssid, u32 tsid, u16 tclass, u32 *out_sid);
+ 
+ int security_sid_to_context(u32 sid, char **scontext, u32 *scontext_len);
+ 
++int security_sid_to_context_type(u32 sid, u32 *out);
++
+ int security_sid_to_context_force(u32 sid, char **scontext, u32 *scontext_len);
+ 
+ int security_sid_to_context_inval(u32 sid, char **scontext, u32 *scontext_len);
+diff --git a/security/selinux/ss/services.c b/security/selinux/ss/services.c
+index ead4ed5c3820ec92189478fae8a780f2006f4559..ca5df28795ec5e2ead171be207c056e77e1ff9c1 100644
+--- a/security/selinux/ss/services.c
++++ b/security/selinux/ss/services.c
+@@ -1383,6 +1383,35 @@ static int security_sid_to_context_core(u32 sid, char **scontext,
+ 
+ }
+ 
++// based on security_sid_to_context_core() above
++int security_sid_to_context_type(u32 sid, u32 *out)
++{
++	struct selinux_policy *policy;
++	struct policydb *policydb;
++	struct sidtab *sidtab;
++	struct sidtab_entry *entry;
++	int rc = 0;
++
++	rcu_read_lock();
++	policy = rcu_dereference(selinux_state.policy);
++	policydb = &policy->policydb;
++	sidtab = policy->sidtab;
++
++	entry = sidtab_search_entry(sidtab, sid);
++
++	if (!entry) {
++		pr_err("SELinux: %s:  unrecognized SID %d\n", __func__, sid);
++		rc = -EINVAL;
++		goto out_unlock;
++	}
++
++	*out = entry->context.type;
++
++out_unlock:
++	rcu_read_unlock();
++	return rc;
++}
++
+ /**
+  * security_sid_to_context - Obtain a context for a given SID.
+  * @sid: security identifier, SID

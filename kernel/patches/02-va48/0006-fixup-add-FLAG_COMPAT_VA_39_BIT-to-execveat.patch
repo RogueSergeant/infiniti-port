@@ -1,0 +1,50 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: maade93791 <70593890+maade69@users.noreply.github.com>
+Date: Thu, 14 May 2026 22:57:59 +0300
+Subject: [PATCH] fixup! add FLAG_COMPAT_VA_39_BIT to execveat()
+
+(cherry picked from GrapheneOS/kernel_common-6.12 commit 3d5cb74864aa4742ce5fca714d8a4d44ab8b7742)
+---
+ fs/exec.c | 10 ++++++----
+ 1 file changed, 6 insertions(+), 4 deletions(-)
+
+diff --git a/fs/exec.c b/fs/exec.c
+index 5189e8e0f8fbab03c3cb4a780d114aefa6986af5..5d545648b731729874632b1570f09ec02ab18174 100644
+--- a/fs/exec.c
++++ b/fs/exec.c
+@@ -1567,11 +1567,16 @@ static void free_bprm(struct linux_binprm *bprm)
+ 	kfree(bprm);
+ }
+ 
++#define FLAG_COMPAT_VA_39_BIT (1 << 30)
++
+ static struct linux_binprm *alloc_bprm(int fd, struct filename *filename, int flags)
+ {
+ 	struct linux_binprm *bprm;
+ 	struct file *file;
+ 	int retval = -ENOMEM;
++	bool compat_va_39_bit = flags & FLAG_COMPAT_VA_39_BIT;
++
++	flags &= ~FLAG_COMPAT_VA_39_BIT;
+ 
+ 	file = do_open_execat(fd, filename, flags);
+ 	if (IS_ERR(file))
+@@ -1584,6 +1589,7 @@ static struct linux_binprm *alloc_bprm(int fd, struct filename *filename, int fl
+ 	}
+ 
+ 	bprm->file = file;
++	bprm->compat_va_39_bit = compat_va_39_bit;
+ 
+ 	if (fd == AT_FDCWD || filename->name[0] == '/') {
+ 		bprm->filename = filename->name;
+@@ -1978,10 +1984,6 @@ static int do_execveat_common(int fd, struct filename *filename,
+ 		goto out_ret;
+ 	}
+ 
+-#define FLAG_COMPAT_VA_39_BIT (1 << 31)
+-	bprm->compat_va_39_bit = flags & FLAG_COMPAT_VA_39_BIT;
+-	flags &= ~FLAG_COMPAT_VA_39_BIT; // flag validation fails when it sees an unknown flag
+-
+ 	retval = count(argv, MAX_ARG_STRINGS);
+ 	if (retval == 0)
+ 		pr_warn_once("process '%s' launched '%s' with NULL argv: empty string added\n",

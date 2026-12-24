@@ -1,0 +1,6 @@
+0001-use-max-mmap-entropy-by-default-to-cover-init.patch
+0002-arm64-determine-stack-entropy-based-on-mmap-entropy.patch
+0003-arm64-enable-48-bit-address-space.patch
+0004-arm64-raise-default-mmap-bits-for-48-bit-address-spa.patch
+0005-add-FLAG_COMPAT_VA_39_BIT-to-execveat.patch
+0006-fixup-add-FLAG_COMPAT_VA_39_BIT-to-execveat.patch
